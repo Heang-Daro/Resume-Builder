@@ -21,12 +21,11 @@ const safelyMatches = (provided, expected) => {
 
 const isAuthorizedWebhook = (request) => {
   const webhookSecret = process.env.CHATINLOVE_WEBHOOK_SECRET;
+  const providedSecret =
+    request.get('X-Bot-Webhook-Secret') || request.get('X-Webhook-Secret');
 
-  // ChatInLove's supplied webhook schema does not mandate a signature header.
-  // When both sides are configured with this shared secret, require it without
-  // leaking comparison timing. Keep it optional for platform setups that do
-  // not support custom headers.
-  return !webhookSecret || safelyMatches(request.get('X-Webhook-Secret'), webhookSecret);
+  // ChatInLove sends X-Bot-Webhook-Secret; also accept X-Webhook-Secret for manual smoke tests.
+  return !webhookSecret || safelyMatches(providedSecret, webhookSecret);
 };
 
 // The webhook is parsed separately and tightly capped before the application's
