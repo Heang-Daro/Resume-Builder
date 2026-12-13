@@ -1,0 +1,14 @@
+# Dependencies
+node_modules/
+backend/node_modules/
+resume/node_modules/
+
+# Environment & secrets
+.env
+backend/.env
+resume/.env
+*.local
+
+# Build outputs & logs
+resume/dist/
+*.log

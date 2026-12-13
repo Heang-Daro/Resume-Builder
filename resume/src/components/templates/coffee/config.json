@@ -1,0 +1,27 @@
+{
+  "id": "coffee",
+  "name": "Coffee",
+  "background": {
+    "type": "gradient",
+    "color": "#fef3c7",
+    "gradient": "linear-gradient(135deg, #fef3c7 0%, #f5e7d8 100%)"
+  },
+  "font": {
+    "family": "Georgia",
+    "size": 17,
+    "weight": 600
+  },
+  "colors": {
+    "primary": "#92400e",
+    "secondary": "#fef3c7",
+    "text": "#3f2f2f",
+    "muted": "#7c2d12"
+  },
+  "shapes": [
+    { "type": "circle", "position": "top-left", "size": "md", "opacity": 0.14 }
+  ],
+  "spacing": { "sectionGap": "22px", "cardRadius": "16px" },
+  "animation": { "type": "fade", "duration": 220 },
+  "theme": { "light": {}, "dark": {}, "auto": true },
+  "responsive": { "mobile": true, "tablet": true, "desktop": true }
+}

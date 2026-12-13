@@ -1,0 +1,30 @@
+services:
+  - type: web
+    name: resume-builder-bot-backend
+    runtime: node
+    rootDir: backend
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/bot-webhook/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: MONGOOSE_DB
+        sync: false
+      - key: JWT_SECRET_KEY
+        generateValue: true
+      - key: CHATINLOVE_BOT_TOKEN
+        sync: false
+      - key: CHATINLOVE_BOT_USER_ID
+        value: f4a6044c-ac44-4885-bb82-b083854ecef7
+      - key: CHATINLOVE_API_BASE_URL
+        value: https://chartinlovebackend.onrender.com
+      - key: CHATINLOVE_WEBHOOK_SECRET
+        sync: false
+      - key: RESUME_APP_URL
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-2.5-flash

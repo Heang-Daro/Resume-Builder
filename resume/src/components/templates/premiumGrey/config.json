@@ -1,0 +1,27 @@
+{
+  "id": "premiumGrey",
+  "name": "Premium Grey",
+  "background": {
+    "type": "gradient",
+    "color": "#f8fafc",
+    "gradient": "linear-gradient(135deg, #f8fafc 0%, #e5e7eb 100%)"
+  },
+  "font": {
+    "family": "Cambria",
+    "size": 18,
+    "weight": 700
+  },
+  "colors": {
+    "primary": "#4b5563",
+    "secondary": "#f3f4f6",
+    "text": "#111827",
+    "muted": "#6b7280"
+  },
+  "shapes": [
+    { "type": "pill", "position": "top-right", "size": "lg", "opacity": 0.2 }
+  ],
+  "spacing": { "sectionGap": "24px", "cardRadius": "18px" },
+  "animation": { "type": "fade", "duration": 220 },
+  "theme": { "light": {}, "dark": {}, "auto": true },
+  "responsive": { "mobile": true, "tablet": true, "desktop": true }
+}

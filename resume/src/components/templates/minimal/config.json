@@ -1,0 +1,27 @@
+{
+  "id": "minimal",
+  "name": "Minimal",
+  "background": {
+    "type": "color",
+    "color": "#f8fafc",
+    "gradient": "linear-gradient(135deg, #f8fafc 0%, #eef2ff 100%)"
+  },
+  "font": {
+    "family": "Arial",
+    "size": 16,
+    "weight": 500
+  },
+  "colors": {
+    "primary": "#2563eb",
+    "secondary": "#eff6ff",
+    "text": "#0f172a",
+    "muted": "#64748b"
+  },
+  "shapes": [
+    { "type": "line", "position": "left", "size": "sm", "opacity": 0.2 }
+  ],
+  "spacing": { "sectionGap": "18px", "cardRadius": "12px" },
+  "animation": { "type": "slide", "duration": 240 },
+  "theme": { "light": {}, "dark": {}, "auto": true },
+  "responsive": { "mobile": true, "tablet": true, "desktop": true }
+}

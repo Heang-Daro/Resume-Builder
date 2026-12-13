@@ -1,0 +1,27 @@
+{
+  "id": "headerBanner",
+  "name": "Header Banner",
+  "background": {
+    "type": "gradient",
+    "color": "#ffffff",
+    "gradient": "linear-gradient(135deg, #ffffff 0%, #f8fafc 100%)"
+  },
+  "font": {
+    "family": "Calibri",
+    "size": 17,
+    "weight": 600
+  },
+  "colors": {
+    "primary": "#7c3aed",
+    "secondary": "#ede9fe",
+    "text": "#111827",
+    "muted": "#6b7280"
+  },
+  "shapes": [
+    { "type": "banner", "position": "top", "size": "lg", "opacity": 0.25 }
+  ],
+  "spacing": { "sectionGap": "22px", "cardRadius": "16px" },
+  "animation": { "type": "slide", "duration": 240 },
+  "theme": { "light": {}, "dark": {}, "auto": true },
+  "responsive": { "mobile": true, "tablet": true, "desktop": true }
+}

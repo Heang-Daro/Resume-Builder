@@ -1,0 +1,133 @@
+services:
+
+  mongo:
+    image: mongo:7
+    container_name: mongodb
+
+    restart: unless-stopped
+
+    ports:
+      - "27017:27017"
+
+    volumes:
+      - mongo-data:/data/db
+
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 10s
+      retries: 6
+      start_period: 30s
+
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+
+    container_name: resume-backend
+
+    restart: unless-stopped
+
+    depends_on:
+      mongo:
+        condition: service_healthy
+
+    env_file:
+      - ./backend/.env
+
+    environment:
+      NODE_ENV: development
+      PORT: 4000
+      # Use the public hostname for links sent by the bot when a named tunnel
+      # is enabled. The default preserves the existing local-development URL.
+      RESUME_APP_URL: ${PUBLIC_APP_URL:-http://localhost:5173}
+      # Docker containers reach MongoDB through the Compose service name,
+      # not through localhost from backend/.env.
+      MONGOOSE_DB: mongodb://mongo:27017/resume_builder
+
+    ports:
+      # Keep the existing host backend on 4000 available during development.
+      - "4001:4000"
+
+    volumes:
+      - ./backend:/app
+      - backend-node-modules:/app/node_modules
+
+
+  frontend:
+    build:
+      context: ./resume
+      dockerfile: Dockerfile
+
+    container_name: resume-frontend
+
+    restart: unless-stopped
+
+    depends_on:
+      - backend
+
+    environment:
+      # An empty value makes browser API requests same-origin. The proxy below
+      # routes /api and /uploads to the backend, including via Cloudflare.
+      VITE_API_URL: ""
+
+    ports:
+      - "5173:5173"
+
+    volumes:
+      - ./resume:/app
+      - frontend-node-modules:/app/node_modules
+
+
+  proxy:
+    image: nginx:1.27-alpine
+    container_name: resume-proxy
+
+    restart: unless-stopped
+
+    depends_on:
+      - frontend
+      - backend
+
+    volumes:
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+
+
+  # A no-account development tunnel. It prints a temporary https://*.trycloudflare.com
+  # URL in `docker compose logs cloudflared`. The URL changes after each restart.
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: resume-cloudflared
+
+    restart: unless-stopped
+
+    depends_on:
+      - proxy
+
+    command: tunnel --no-autoupdate --url http://proxy:80
+
+
+  # Start this instead of `cloudflared` for a permanent Cloudflare hostname:
+  # docker compose --profile named-tunnel up -d --build
+  # Set CLOUDFLARE_TUNNEL_TOKEN and PUBLIC_APP_URL in the project-root .env.
+  cloudflared-named:
+    profiles: ["named-tunnel"]
+    image: cloudflare/cloudflared:latest
+    container_name: resume-cloudflared-named
+
+    restart: unless-stopped
+
+    depends_on:
+      - proxy
+
+    command: tunnel --no-autoupdate run --token ${CLOUDFLARE_TUNNEL_TOKEN:-}
+
+
+volumes:
+
+  mongo-data:
+
+  backend-node-modules:
+
+  frontend-node-modules:

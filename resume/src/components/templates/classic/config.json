@@ -1,0 +1,27 @@
+{
+  "id": "classic",
+  "name": "Classic",
+  "background": {
+    "type": "color",
+    "color": "#ffffff",
+    "gradient": "linear-gradient(135deg, #ffffff 0%, #f8fafc 100%)"
+  },
+  "font": {
+    "family": "Calibri",
+    "size": 18,
+    "weight": 700
+  },
+  "colors": {
+    "primary": "#9333ea",
+    "secondary": "#f5f3ff",
+    "text": "#111827",
+    "muted": "#6b7280"
+  },
+  "shapes": [
+    { "type": "circle", "position": "top-right", "size": "md", "opacity": 0.16 }
+  ],
+  "spacing": { "sectionGap": "24px", "cardRadius": "18px" },
+  "animation": { "type": "fade", "duration": 220 },
+  "theme": { "light": {}, "dark": {}, "auto": true },
+  "responsive": { "mobile": true, "tablet": true, "desktop": true }
+}

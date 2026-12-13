@@ -1,0 +1,27 @@
+{
+  "id": "premiumTeal",
+  "name": "Premium Teal",
+  "background": {
+    "type": "gradient",
+    "color": "#f8fafc",
+    "gradient": "linear-gradient(135deg, #ecfeff 0%, #f8fafc 100%)"
+  },
+  "font": {
+    "family": "Cambria",
+    "size": 18,
+    "weight": 700
+  },
+  "colors": {
+    "primary": "#0f766e",
+    "secondary": "#ccfbf1",
+    "text": "#0f172a",
+    "muted": "#475569"
+  },
+  "shapes": [
+    { "type": "blob", "position": "top-right", "size": "lg", "opacity": 0.16 }
+  ],
+  "spacing": { "sectionGap": "24px", "cardRadius": "22px" },
+  "animation": { "type": "fade", "duration": 220 },
+  "theme": { "light": {}, "dark": {}, "auto": true },
+  "responsive": { "mobile": true, "tablet": true, "desktop": true }
+}

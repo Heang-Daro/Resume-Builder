@@ -1,0 +1,27 @@
+{
+  "id": "wedding",
+  "name": "Wedding",
+  "background": {
+    "type": "gradient",
+    "color": "#fff7ed",
+    "gradient": "linear-gradient(135deg, #fff7ed 0%, #ffe4e6 100%)"
+  },
+  "font": {
+    "family": "Georgia",
+    "size": 17,
+    "weight": 600
+  },
+  "colors": {
+    "primary": "#be123c",
+    "secondary": "#fff1f2",
+    "text": "#4c0519",
+    "muted": "#9f1239"
+  },
+  "shapes": [
+    { "type": "heart", "position": "top-right", "size": "md", "opacity": 0.3 }
+  ],
+  "spacing": { "sectionGap": "22px", "cardRadius": "20px" },
+  "animation": { "type": "pulse", "duration": 260 },
+  "theme": { "light": {}, "dark": {}, "auto": true },
+  "responsive": { "mobile": true, "tablet": true, "desktop": true }
+}

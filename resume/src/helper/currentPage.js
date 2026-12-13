@@ -1,0 +1,5 @@
+export const CurrentPage ={
+    CREATE_RESUME:"CREATE RESUME",
+    PREVIEW_RESUME:"PREVIE RESUME",
+    EDIT_RESUME:"EDIT RESUME"
+}
