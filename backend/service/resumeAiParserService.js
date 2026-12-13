@@ -1,4 +1,4 @@
-const DEFAULT_GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+const DEFAULT_GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
 
 const SYSTEM_PROMPT = `You are a structured CV/Resume data extractor.
 Extract the user's resume information into STRICT JSON matching this exact schema (no markdown fences, JSON object only):
