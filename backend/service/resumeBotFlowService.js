@@ -5,6 +5,10 @@ import {
   getTemplateThumbnailBuffer,
 } from './resumeTemplateCatalog.js';
 import { evaluateResumeTurn, hasMinimumResumeQuality } from './resumeAiCoachService.js';
+import {
+  isBackgroundRemovalConfigured,
+  removeImageBackgroundFromUrl,
+} from './backgroundRemovalService.js';
 import { generateResumePdfBuffer } from './resumePdfService.js';
 
 const sanitizeFileName = (name) =>
@@ -324,8 +328,38 @@ export const executeInteractiveResumeFlow = async ({
       chatHistory: session.chatHistory || [],
     });
 
+    let replyText = ai.replyText;
+    if (ai.shouldSetProfilePhoto && message?.fileUrl) {
+      let isPremium = String(message?.sender?.plan || '').toUpperCase() === 'PREMIUM';
+      try {
+        const ent = await getUserEntitlement(senderId);
+        if (ent?.plan) {
+          isPremium = ent.plan === 'PREMIUM';
+        }
+      } catch {
+        // Fallback to webhook sender.plan
+      }
+
+      if (isPremium && isBackgroundRemovalConfigured()) {
+        const cutoutDataUrl = await removeImageBackgroundFromUrl(message.fileUrl);
+        if (cutoutDataUrl) {
+          ai.updatedDraft.profileInfo = {
+            ...(ai.updatedDraft.profileInfo || {}),
+            profilePreviewUrl: cutoutDataUrl,
+          };
+          replyText += isLikelyKhmer(replyText)
+            ? '\n\n✨ (Premium: បានលុប Background រូបភាពដោយស្វ័យប្រវត្តិរួចរាល់!)'
+            : '\n\n✨ (Premium: Photo background automatically removed for a clean CV!)';
+        }
+      } else if (!isPremium) {
+        replyText += isLikelyKhmer(replyText)
+          ? '\n\n💡 គន្លឹះ៖ ChatInLove Premium អាចលុប Background រូបថត CV ដោយស្វ័យប្រវត្តិ!'
+          : '\n\n💡 Tip: ChatInLove Premium automatically removes photo backgrounds for studio-clean CV portraits!';
+      }
+    }
+
     let nextHistory = appendHistory(session.chatHistory, 'user', userTurnNote);
-    nextHistory = appendHistory(nextHistory, 'assistant', ai.replyText);
+    nextHistory = appendHistory(nextHistory, 'assistant', replyText);
 
     await BotSession.findOneAndUpdate(
       { chatId },
@@ -372,7 +406,7 @@ export const executeInteractiveResumeFlow = async ({
     if (quotaExhausted) {
       await sendBotMessage({
         chatId,
-        text: `${ai.replyText}\n\n${buildQuotaExhaustedMessage(text)}`,
+        text: `${replyText}\n\n${buildQuotaExhaustedMessage(text)}`,
         buttons: [[{ text: '⭐ Upgrade to Premium', callbackData: 'resume:upgrade_info' }]],
       });
       return;
@@ -389,7 +423,7 @@ export const executeInteractiveResumeFlow = async ({
 
     await sendBotMessage({
       chatId,
-      text: ai.replyText,
+      text: replyText,
       buttons,
     });
 
