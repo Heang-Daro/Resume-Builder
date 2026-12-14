@@ -5,35 +5,36 @@ import { ResumeDataComponent } from '../helper/resumeComponentData';
 
 const SAMPLE_RESUME = {
   profileInfo: {
-    fullName: 'Sokha Chan',
-    designation: 'Senior Software Engineer',
+    profilePreviewUrl: '/resume-builder-logo.jpg',
+    fullName: 'Resume Builder',
+    designation: 'Official In Love Career Template',
     summary:
-      'Product-focused full-stack engineer with 6+ years building scalable web & mobile platforms, clean APIs, and delightful user experiences.',
+      'Designed by Resume Builder for ChatInLove. Clean, modern layout crafted to highlight your career journey, core skills, and achievements.',
   },
   contactInfor: {
-    email: 'sokha.chan@example.com',
-    phone: '+855 12 345 678',
+    email: 'career@inlove.app',
+    phone: '+855 12 000 000',
     location: 'Phnom Penh, Cambodia',
-    linkedin: 'linkedin.com/in/sokhachan',
-    github: 'github.com/sokhachan',
-    website: 'sokhachan.dev',
+    linkedin: 'linkedin.com/company/inlove-app',
+    github: 'github.com/inlove-app',
+    website: 'inlove.app',
   },
   workExsperiences: [
     {
-      company: 'InLove Tech',
-      role: 'Lead Full-Stack Developer',
+      company: 'ChatInLove Platform',
+      role: 'Product & Engineering Lead',
       startDate: '2023',
       endDate: 'Present',
       description:
-        'Architected real-time messaging, bot automation, and cloud media pipelines serving 100k+ monthly active users.',
+        'Built real-time messaging, AI Resume Coach, and cloud media pipelines serving the In Love community.',
     },
     {
-      company: 'Mekong Digital',
-      role: 'Backend Engineer',
+      company: 'In Love Studio',
+      role: 'Software Engineer',
       startDate: '2020',
       endDate: '2023',
       description:
-        'Built REST & WebSocket microservices in Java Spring Boot and Node.js with PostgreSQL and MongoDB.',
+        'Designed scalable web & mobile experiences with clean typography, responsive templates, and instant PDF export.',
     },
   ],
   education: [
