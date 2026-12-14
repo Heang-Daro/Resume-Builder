@@ -207,6 +207,7 @@ export const executeInteractiveResumeFlow = async ({
     const structuredResume = await extractStructuredResume({
       text,
       fileUrl: message?.fileUrl,
+      fileName: message?.fileName,
       mimeType: message?.mimeType,
       senderName,
     });

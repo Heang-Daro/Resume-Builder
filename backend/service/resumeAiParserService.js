@@ -157,17 +157,49 @@ export const fallbackParseResumeText = (rawText, senderName = 'Candidate') => {
   };
 };
 
-export const extractStructuredResume = async ({ text, fileUrl, mimeType, senderName }) => {
+const MIME_BY_EXT = {
+  '.pdf': 'application/pdf',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.gif': 'image/gif',
+  '.txt': 'text/plain',
+  '.md': 'text/markdown',
+  '.csv': 'text/csv',
+  '.json': 'application/json',
+  '.html': 'text/html',
+};
+
+const inferMimeType = (explicitMime, headerMime, fileName, fileUrl) => {
+  const candidates = [explicitMime, headerMime]
+    .map((m) => String(m || '').split(';')[0].trim().toLowerCase())
+    .filter((m) => m && m !== 'application/octet-stream');
+  if (candidates.length > 0) {
+    return candidates[0];
+  }
+  const source = String(fileName || fileUrl || '').split('?')[0].toLowerCase();
+  const dot = source.lastIndexOf('.');
+  if (dot >= 0) {
+    const ext = source.slice(dot);
+    if (MIME_BY_EXT[ext]) {
+      return MIME_BY_EXT[ext];
+    }
+  }
+  return 'application/octet-stream';
+};
+
+export const extractStructuredResume = async ({ text, fileUrl, fileName, mimeType, senderName }) => {
   let resolvedText = text ? String(text).trim() : '';
   let filePart = null;
 
   if (fileUrl) {
     const { buffer, contentType } = await downloadFileBuffer(fileUrl);
-    const effectiveMime = (mimeType || contentType || 'application/octet-stream').split(';')[0].trim().toLowerCase();
+    const effectiveMime = inferMimeType(mimeType, contentType, fileName, fileUrl);
     if (effectiveMime.startsWith('text/') || effectiveMime === 'application/json') {
       const fileText = buffer.toString('utf8');
       resolvedText = resolvedText ? `${resolvedText}\n\n${fileText}` : fileText;
-    } else {
+    } else if (effectiveMime !== 'application/octet-stream') {
       // Supports application/pdf, image/png, image/jpeg, etc. via Gemini multimodal
       filePart = {
         inlineData: {

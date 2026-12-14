@@ -580,7 +580,7 @@ export const processChatInLoveUpdate = async (update) => {
     return;
   }
 
-  const reply = buildBotReply(value.message);
+  const reply = { chatId: value.chatId, ...buildBotReply(value.message) };
   const isNewUpdate = await claimNewUpdate({ ...value, reply });
   if (!isNewUpdate) {
     console.info(`Ignored duplicate ChatInLove update ${value.updateId}`);
