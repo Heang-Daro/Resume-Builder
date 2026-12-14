@@ -68,9 +68,17 @@ const startServer = async () => {
   })
 );
 
-    app.get("/", (req, res) => {
-      res.send("API WORKING");
-    });
+    const frontendDistDir = path.join(__dirname, "public");
+    if (fs.existsSync(frontendDistDir)) {
+      app.use(express.static(frontendDistDir));
+      app.get(/^(?!\/api(?:\/|$)|\/uploads(?:\/|$)|\/api-docs(?:\/|$)).*/, (req, res) => {
+        res.sendFile(path.join(frontendDistDir, "index.html"));
+      });
+    } else {
+      app.get("/", (req, res) => {
+        res.send("API WORKING");
+      });
+    }
 
     app.listen(PORT, () => {
       console.log(`server Start on http://localhost:${PORT}`);

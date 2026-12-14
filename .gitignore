@@ -11,4 +11,6 @@ resume/.env
 
 # Build outputs & logs
 resume/dist/
+backend/public/
+backend/.cache/
 *.log

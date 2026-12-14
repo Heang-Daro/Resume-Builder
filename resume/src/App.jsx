@@ -8,6 +8,7 @@ import UserProvider from "./context/userContext";
 import LandingPage from "./Pages/LandingPage.jsx";
 import DashboadPage from "./Pages/DashboadPage.jsx";
 import ResumeEditor from "./Pages/ResumeEditor.jsx";
+import BotRenderPage from "./Pages/BotRenderPage.jsx";
 function App() {
   const [count, setCount] = useState(0);
 
@@ -18,6 +19,7 @@ function App() {
         <Route path="/" element={<LandingPage />} />
         <Route path="/dashboad" element={<DashboadPage/>} />
         <Route path="/resume/:id" element={<ResumeEditor/>} />
+        <Route path="/bot-render" element={<BotRenderPage />} />
       </Routes>
     </UserProvider>
   );

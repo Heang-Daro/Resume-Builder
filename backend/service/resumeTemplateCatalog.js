@@ -1,4 +1,11 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import zlib from 'node:zlib';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const THUMBNAIL_DIR = path.resolve(__dirname, '../assets/thumbnails');
 
 /**
  * Catalog of Resume templates matching `resume/src/components/templates/*`.
@@ -122,6 +129,16 @@ const hexToRgb = (hex) => {
     Number.parseInt(clean.slice(2, 4), 16),
     Number.parseInt(clean.slice(4, 6), 16),
   ];
+};
+
+export const getTemplateThumbnailBuffer = (template) => {
+  if (template?.id) {
+    const filePath = path.join(THUMBNAIL_DIR, `${template.id}.png`);
+    if (fs.existsSync(filePath)) {
+      return fs.readFileSync(filePath);
+    }
+  }
+  return renderTemplateThumbnailPng(template);
 };
 
 /**

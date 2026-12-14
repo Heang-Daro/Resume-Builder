@@ -4,7 +4,7 @@ services:
     runtime: node
     rootDir: backend
     plan: free
-    buildCommand: npm install
+    buildCommand: npm install && npx puppeteer browsers install chrome && npm --prefix ../resume install && npm --prefix ../resume run build && rm -rf public && cp -r ../resume/dist public
     startCommand: npm start
     healthCheckPath: /api/bot-webhook/health
     envVars:
@@ -26,5 +26,7 @@ services:
         sync: false
       - key: GEMINI_API_KEY
         sync: false
+      - key: PUPPETEER_CACHE_DIR
+        value: /opt/render/project/src/backend/.cache/puppeteer
       - key: GEMINI_MODEL
         value: gemini-3.5-flash-lite

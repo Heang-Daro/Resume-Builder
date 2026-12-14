@@ -20,6 +20,7 @@
     "mongoose": "^9.7.2",
     "multer": "^2.2.0",
     "pdfkit": "^0.21.0",
+    "puppeteer": "^26.1.0",
     "swagger-autogen": "^2.23.7",
     "swagger-jsdoc": "^6.3.0",
     "swagger-ui-express": "^5.0.1"

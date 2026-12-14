@@ -2,7 +2,7 @@ import BotSession from '../model/botSessionModel.js';
 import {
   findTemplateById,
   getTemplatesByTier,
-  renderTemplateThumbnailPng,
+  getTemplateThumbnailBuffer,
 } from './resumeTemplateCatalog.js';
 import { extractStructuredResume } from './resumeAiParserService.js';
 import { generateResumePdfBuffer } from './resumePdfService.js';
@@ -77,7 +77,7 @@ export const executeInteractiveResumeFlow = async ({
 
     const freeTemplates = getTemplatesByTier('FREE');
     for (const tpl of freeTemplates) {
-      const thumbPng = renderTemplateThumbnailPng(tpl);
+      const thumbPng = getTemplateThumbnailBuffer(tpl);
       await sendBotMedia({
         chatId,
         buffer: thumbPng,
@@ -104,7 +104,7 @@ export const executeInteractiveResumeFlow = async ({
 
     const premiumTemplates = getTemplatesByTier('PREMIUM');
     for (const tpl of premiumTemplates) {
-      const thumbPng = renderTemplateThumbnailPng(tpl);
+      const thumbPng = getTemplateThumbnailBuffer(tpl);
       await sendBotMedia({
         chatId,
         buffer: thumbPng,

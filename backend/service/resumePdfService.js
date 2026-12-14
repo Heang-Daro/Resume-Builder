@@ -1,4 +1,12 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import PDFDocument from 'pdfkit';
+import puppeteer from 'puppeteer';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const PUBLIC_INDEX = path.resolve(__dirname, '../public/index.html');
 
 const renderSectionHeading = (doc, title, primaryColor, accentColor, x, width) => {
   doc.moveDown(0.6);
@@ -9,9 +17,54 @@ const renderSectionHeading = (doc, title, primaryColor, accentColor, x, width) =
 };
 
 /**
- * Generates an A4 PDF Buffer styled according to the selected template's theme.
+ * Renders the real React template served at `/bot-render` to A4 PDF using Puppeteer.
+ * Supports full Tailwind styling, 2-column layouts, icons, and Khmer/Unicode fonts.
  */
-export const generateResumePdfBuffer = (resumeData, template) =>
+const generateFrontendReactPdfBuffer = async (resumeData, template) => {
+  if (!fs.existsSync(PUBLIC_INDEX)) {
+    throw new Error('Frontend build (backend/public/index.html) not found');
+  }
+
+  const port = Number(process.env.PORT) || 4000;
+  const templateId = encodeURIComponent(template?.id || 'classic');
+  const targetUrl = `http://127.0.0.1:${port}/bot-render?template=${templateId}`;
+
+  const browser = await puppeteer.launch({
+    headless: true,
+    args: [
+      '--no-sandbox',
+      '--disable-setuid-sandbox',
+      '--disable-dev-shm-usage',
+      '--disable-gpu',
+    ],
+  });
+
+  try {
+    const page = await browser.newPage();
+    await page.setViewport({ width: 794, height: 1123, deviceScaleFactor: 2 });
+    await page.evaluateOnNewDocument((payload) => {
+      window.__BOT_RESUME_DATA__ = payload;
+    }, resumeData);
+
+    await page.goto(targetUrl, { waitUntil: 'networkidle0', timeout: 25_000 });
+    await page.waitForSelector('[data-bot-render-ready="true"]', { timeout: 10_000 });
+    await page.evaluate(() => document.fonts?.ready);
+
+    const pdfUint8 = await page.pdf({
+      format: 'A4',
+      printBackground: true,
+      margin: { top: '0mm', right: '0mm', bottom: '0mm', left: '0mm' },
+    });
+    return Buffer.from(pdfUint8);
+  } finally {
+    await browser.close();
+  }
+};
+
+/**
+ * Fallback pure-JS PDFKit renderer when Puppeteer/Chrome or frontend build is unavailable.
+ */
+export const generatePdfKitFallbackBuffer = (resumeData, template) =>
   new Promise((resolve, reject) => {
     try {
       const doc = new PDFDocument({ size: 'A4', margin: 40 });
@@ -37,7 +90,6 @@ export const generateResumePdfBuffer = (resumeData, template) =>
         resumeData.website,
       ].filter((v) => typeof v === 'string' && v.trim());
 
-      // Header styling based on template layout
       if (template?.layout === 'banner' || template?.layout === 'top-bar' || template?.layout === 'sidebar-left') {
         const bannerHeight = 96;
         doc.rect(0, 0, pageWidth, bannerHeight).fill(primary);
@@ -173,3 +225,12 @@ export const generateResumePdfBuffer = (resumeData, template) =>
       reject(err);
     }
   });
+
+export const generateResumePdfBuffer = async (resumeData, template) => {
+  try {
+    return await generateFrontendReactPdfBuffer(resumeData, template);
+  } catch (err) {
+    console.warn('[ResumePDF] Puppeteer render failed, falling back to PDFKit:', err.message);
+    return generatePdfKitFallbackBuffer(resumeData, template);
+  }
+};
