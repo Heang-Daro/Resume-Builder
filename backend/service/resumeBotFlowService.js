@@ -392,6 +392,22 @@ export const executeInteractiveResumeFlow = async ({
       text: ai.replyText,
       buttons,
     });
+
+    if (ai.showTemplates) {
+      const freeTemplates = getTemplatesByTier('FREE');
+      for (const freeTpl of freeTemplates) {
+        const thumbPng = getTemplateThumbnailBuffer(freeTpl);
+        await sendBotMedia({
+          chatId,
+          buffer: thumbPng,
+          fileName: `${freeTpl.id}-preview.png`,
+          mimeType: 'image/png',
+          messageType: 'IMAGE',
+          caption: `📄 ${freeTpl.name} (FREE)\n${freeTpl.description}`,
+          buttons: [[{ text: `✅ Use ${freeTpl.name}`, callbackData: `tpl:${freeTpl.id}` }]],
+        });
+      }
+    }
     return;
   }
 
