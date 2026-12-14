@@ -1,5 +1,14 @@
 import mongoose from 'mongoose';
 
+const chatTurnSchema = new mongoose.Schema(
+  {
+    role: { type: String, enum: ['user', 'assistant'], required: true },
+    text: { type: String, required: true, maxlength: 2000 },
+    at: { type: Date, default: Date.now },
+  },
+  { _id: false },
+);
+
 const botSessionSchema = new mongoose.Schema(
   {
     chatId: {
@@ -23,8 +32,16 @@ const botSessionSchema = new mongoose.Schema(
     },
     step: {
       type: String,
-      enum: ['IDLE', 'AWAITING_TEMPLATE', 'AWAITING_INFO'],
+      enum: ['IDLE', 'AWAITING_TEMPLATE', 'AWAITING_INFO', 'CHATTING'],
       default: 'IDLE',
+    },
+    draftResume: {
+      type: mongoose.Schema.Types.Mixed,
+      default: () => ({}),
+    },
+    chatHistory: {
+      type: [chatTurnSchema],
+      default: () => [],
     },
     updatedAt: {
       type: Date,

@@ -4,7 +4,7 @@ import {
   getTemplatesByTier,
   getTemplateThumbnailBuffer,
 } from './resumeTemplateCatalog.js';
-import { extractStructuredResume } from './resumeAiParserService.js';
+import { evaluateResumeTurn, hasMinimumResumeQuality } from './resumeAiCoachService.js';
 import { generateResumePdfBuffer } from './resumePdfService.js';
 
 const sanitizeFileName = (name) =>
@@ -13,11 +13,64 @@ const sanitizeFileName = (name) =>
     .replace(/^_+|_+$/g, '')
     .slice(0, 48) || 'Resume';
 
+const appendHistory = (history, role, text) => {
+  const clean = String(text || '').trim().slice(0, 1900);
+  if (!clean) return history || [];
+  const next = [...(Array.isArray(history) ? history : []), { role, text: clean, at: new Date() }];
+  return next.slice(-16);
+};
+
+const generateAndSendResumePdf = async ({
+  chatId,
+  senderId,
+  senderName,
+  draftResume,
+  tpl,
+  sendBotMessage,
+  sendBotMedia,
+  consumeUserQuota,
+}) => {
+  try {
+    await consumeUserQuota(senderId);
+  } catch (err) {
+    if (err?.status === 429) {
+      await sendBotMessage({
+        chatId,
+        text:
+          '⚠️ You have reached your Free monthly Resume limit (3/3).\n' +
+          'Upgrade to ChatInLove Premium for unlimited CV generations and all designer templates!',
+      });
+      return false;
+    }
+    throw err;
+  }
+
+  const pdfBuffer = await generateResumePdfBuffer(draftResume, tpl);
+  const fullName = draftResume?.profileInfo?.fullName || draftResume?.fullName || senderName;
+  const pdfName = `${sanitizeFileName(fullName)}_${tpl.id}_Resume.pdf`;
+
+  await sendBotMedia({
+    chatId,
+    buffer: pdfBuffer,
+    fileName: pdfName,
+    mimeType: 'application/pdf',
+    messageType: 'FILE',
+    caption: `🎉 Your "${tpl.name}" resume is ready!`,
+    buttons: [
+      [
+        { text: '🔄 Try Another Template', callbackData: 'resume:templates' },
+        { text: '✏️ Edit Info', callbackData: 'resume:edit_more' },
+      ],
+    ],
+  });
+  return true;
+};
+
 /**
- * Orchestrates the interactive @resume_bot flow:
- * 1. Show 3 FREE template thumbnails (+ Premium templates if upgraded)
- * 2. Handle template selection (`tpl:<id>`)
- * 3. Consume monthly free quota (or unlimited for PREMIUM) and parse text/file into a PDF resume
+ * Orchestrates the conversational AI @resume_bot flow:
+ * 1. Browse & select templates (3 FREE + 4 PREMIUM thumbnails)
+ * 2. Multi-turn AI conversation to collect, review, and improve CV info & portrait photo
+ * 3. Quality gate -> consume quota ONLY on actual PDF generation -> render React template PDF
  */
 export const executeInteractiveResumeFlow = async ({
   message,
@@ -49,7 +102,7 @@ export const executeInteractiveResumeFlow = async ({
   ) {
     await BotSession.findOneAndUpdate(
       { chatId },
-      { $set: { senderId, step: 'AWAITING_TEMPLATE', updatedAt: new Date() } },
+      { $set: { senderId, step: 'CHATTING', updatedAt: new Date() } },
       { upsert: true },
     );
 
@@ -64,11 +117,13 @@ export const executeInteractiveResumeFlow = async ({
     const quotaBanner =
       plan === 'PREMIUM'
         ? '⭐ Plan: PREMIUM (Unlimited CV generations & all templates unlocked)'
-        : `🆓 Plan: FREE (${entitlement ? `${entitlement.remainingThisMonth}/${entitlement.monthlyLimit}` : '3/3'} free CVs left this month)`;
+        : `🆓 Plan: FREE (${entitlement ? `${entitlement.remainingThisMonth}/${entitlement.monthlyLimit}` : '3/3'} free CVs left this month — chatting with AI is always free!)`;
 
     await sendBotMessage({
       chatId,
-      text: `Hi ${senderName}! 👋 Welcome to Resume Builder.\n${quotaBanner}\n\nChoose 1 of the 3 FREE templates below (or unlock Premium templates):`,
+      text:
+        `Hi ${senderName}! 👋 I'm your AI Resume Coach.\n${quotaBanner}\n\n` +
+        'First, pick a template below (or just tell me about yourself and we will build your CV together!):',
       buttons: [
         [{ text: '⭐ Browse Premium Templates', callbackData: 'resume:premium' }],
         [{ text: '❓ Help', callbackData: 'resume:help' }],
@@ -161,74 +216,144 @@ export const executeInteractiveResumeFlow = async ({
       return;
     }
 
+    const existingSession = await BotSession.findOne({ chatId }).lean();
+    const hasDraft = hasMinimumResumeQuality(existingSession?.draftResume);
+
     await BotSession.findOneAndUpdate(
       { chatId },
       {
         $set: {
           senderId,
           selectedTemplateId: tpl.id,
-          step: 'AWAITING_INFO',
+          step: 'CHATTING',
           updatedAt: new Date(),
         },
       },
       { upsert: true },
     );
 
-    await sendBotMessage({
+    if (hasDraft) {
+      await sendBotMessage({
+        chatId,
+        text: `✅ Switched template to *${tpl.name}*!\nYour CV info is already saved — would you like to generate the PDF with this template now or edit more details?`,
+        buttons: [[{ text: '✅ Generate PDF Now', callbackData: 'resume:confirm_generate' }]],
+      });
+    } else {
+      await sendBotMessage({
+        chatId,
+        text:
+          `✅ Selected template: *${tpl.name}*\n\n` +
+          'Let’s build your resume together! Tell me about yourself (Name, Job Role, Email/Phone, Experience, Education, Skills) — ' +
+          'or upload your old CV (PDF/Image/Text) and a clear portrait photo. I’ll review and help polish everything before generating your PDF!',
+      });
+    }
+    return;
+  }
+
+  // 4. Explicit Confirm Generate Button (`resume:confirm_generate`)
+  if (lowerCallback === 'resume:confirm_generate') {
+    const session = await BotSession.findOne({ chatId }).lean();
+    const tpl = findTemplateById(session?.selectedTemplateId) || getTemplatesByTier('FREE')[0];
+    if (!hasMinimumResumeQuality(session?.draftResume)) {
+      await sendBotMessage({
+        chatId,
+        text: 'Your CV is still missing some essential info (Full Name, Email/Phone, and Experience/Education/Skills). Tell me a bit more first!',
+      });
+      return;
+    }
+    await generateAndSendResumePdf({
       chatId,
-      text:
-        `✅ Selected template: *${tpl.name}*\n\n` +
-        'Now send me your CV details as **Text** (Full Name, Job Title, Experience, Education, Skills, Contact) ' +
-        'OR **upload your existing CV file** (PDF / TXT / Image), and I will generate your formatted PDF resume!',
+      senderId,
+      senderName,
+      draftResume: session.draftResume,
+      tpl,
+      sendBotMessage,
+      sendBotMedia,
+      consumeUserQuota,
     });
     return;
   }
 
-  // 4. User sends Text or File to generate Resume PDF
-  const session = await BotSession.findOne({ chatId }).lean();
-  if (session?.step === 'AWAITING_INFO' && (text || message?.fileUrl)) {
+  if (lowerCallback === 'resume:edit_more') {
+    await sendBotMessage({
+      chatId,
+      text: 'Sure! Tell me what you want to add or change (e.g., new job experience, skills, summary, or upload a new portrait photo).',
+    });
+    return;
+  }
+
+  // 5. Conversational AI Coach Turn (Text or File/Image)
+  if (text || message?.fileUrl) {
+    const session =
+      (await BotSession.findOne({ chatId }).lean()) || {
+        chatId,
+        senderId,
+        selectedTemplateId: 'classic',
+        draftResume: {},
+        chatHistory: [],
+      };
     const tpl = findTemplateById(session.selectedTemplateId) || getTemplatesByTier('FREE')[0];
 
-    try {
-      await consumeUserQuota(senderId);
-    } catch (err) {
-      if (err?.status === 429) {
-        await sendBotMessage({
-          chatId,
-          text:
-            '⚠️ You have reached your Free monthly Resume limit (3/3).\n' +
-            'Upgrade to ChatInLove Premium for unlimited CV generations and all designer templates!',
-        });
-        return;
-      }
-      throw err;
-    }
-
-    const structuredResume = await extractStructuredResume({
-      text,
+    const userTurnNote = text || `[Uploaded ${message?.messageType || 'file'}: ${message?.fileName || 'attachment'}]`;
+    const ai = await evaluateResumeTurn({
+      userText: text,
       fileUrl: message?.fileUrl,
       fileName: message?.fileName,
       mimeType: message?.mimeType,
       senderName,
+      selectedTemplate: tpl,
+      draftResume: session.draftResume || {},
+      chatHistory: session.chatHistory || [],
     });
 
-    const pdfBuffer = await generateResumePdfBuffer(structuredResume, tpl);
-    const pdfName = `${sanitizeFileName(structuredResume.fullName || senderName)}_${tpl.id}_Resume.pdf`;
+    let nextHistory = appendHistory(session.chatHistory, 'user', userTurnNote);
+    nextHistory = appendHistory(nextHistory, 'assistant', ai.replyText);
 
-    await sendBotMedia({
+    await BotSession.findOneAndUpdate(
+      { chatId },
+      {
+        $set: {
+          senderId,
+          selectedTemplateId: tpl.id,
+          step: 'CHATTING',
+          draftResume: ai.updatedDraft,
+          chatHistory: nextHistory,
+          updatedAt: new Date(),
+        },
+      },
+      { upsert: true },
+    );
+
+    if (ai.userConfirmedGenerate && ai.readyToGenerate) {
+      await generateAndSendResumePdf({
+        chatId,
+        senderId,
+        senderName,
+        draftResume: ai.updatedDraft,
+        tpl,
+        sendBotMessage,
+        sendBotMedia,
+        consumeUserQuota,
+      });
+      return;
+    }
+
+    const buttons = ai.readyToGenerate
+      ? [
+          [
+            { text: '✅ Generate PDF Now', callbackData: 'resume:confirm_generate' },
+            { text: '🎨 Change Template', callbackData: 'resume:templates' },
+          ],
+        ]
+      : undefined;
+
+    await sendBotMessage({
       chatId,
-      buffer: pdfBuffer,
-      fileName: pdfName,
-      mimeType: 'application/pdf',
-      messageType: 'FILE',
-      caption: `🎉 Your "${tpl.name}" resume is ready!`,
-      buttons: [[{ text: '🔄 Create Another Resume', callbackData: 'resume:templates' }]],
+      text: ai.replyText,
+      buttons,
     });
-
-    await BotSession.updateOne({ chatId }, { $set: { step: 'IDLE', updatedAt: new Date() } });
     return;
   }
 
-  // Fallback menu
   await sendBotMessage({ chatId, ...buildFallbackReply(message) });
 };

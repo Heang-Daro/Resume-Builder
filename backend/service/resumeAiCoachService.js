@@ -1,0 +1,321 @@
+import { fallbackParseResumeText } from './resumeAiParserService.js';
+
+const DEFAULT_GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
+
+const MIME_BY_EXT = {
+  '.pdf': 'application/pdf',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.gif': 'image/gif',
+  '.txt': 'text/plain',
+  '.md': 'text/markdown',
+  '.csv': 'text/csv',
+  '.json': 'application/json',
+  '.html': 'text/html',
+};
+
+const inferMimeType = (explicitMime, headerMime, fileName, fileUrl) => {
+  const candidates = [explicitMime, headerMime]
+    .map((m) => String(m || '').split(';')[0].trim().toLowerCase())
+    .filter((m) => m && m !== 'application/octet-stream');
+  if (candidates.length > 0) {
+    return candidates[0];
+  }
+  const source = String(fileName || fileUrl || '').split('?')[0].toLowerCase();
+  const dot = source.lastIndexOf('.');
+  if (dot >= 0) {
+    const ext = source.slice(dot);
+    if (MIME_BY_EXT[ext]) {
+      return MIME_BY_EXT[ext];
+    }
+  }
+  return 'application/octet-stream';
+};
+
+const stripJsonFences = (raw) =>
+  String(raw || '')
+    .trim()
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/i, '')
+    .trim();
+
+const downloadFileBuffer = async (fileUrl) => {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 15_000);
+  try {
+    const res = await fetch(fileUrl, { signal: controller.signal });
+    if (!res.ok) {
+      throw new Error(`Failed to download user file (${res.status})`);
+    }
+    const arrayBuf = await res.arrayBuffer();
+    const contentType = res.headers.get('content-type') || 'application/octet-stream';
+    return { buffer: Buffer.from(arrayBuf), contentType };
+  } finally {
+    clearTimeout(timeout);
+  }
+};
+
+export const hasMinimumResumeQuality = (draft) => {
+  if (!draft || typeof draft !== 'object') return false;
+  const profile = draft.profileInfo || {};
+  const contact = draft.contactInfor || {};
+  const fullName = String(profile.fullName || draft.fullName || '').trim();
+  const hasContact = Boolean(
+    String(contact.email || draft.email || '').trim() ||
+    String(contact.phone || draft.phone || '').trim(),
+  );
+  const workCount = Array.isArray(draft.workExsperiences) ? draft.workExsperiences.length : 0;
+  const eduCount = Array.isArray(draft.education) ? draft.education.length : 0;
+  const skillCount = Array.isArray(draft.skills) ? draft.skills.length : 0;
+  return Boolean(fullName && hasContact && (workCount > 0 || eduCount > 0 || skillCount >= 2));
+};
+
+const buildCoachPrompt = ({ selectedTemplate, draftResume, chatHistory, userText, senderName, hasAttachment, mimeType }) => {
+  const historyBlock = (chatHistory || [])
+    .slice(-10)
+    .map((m) => `${m.role === 'assistant' ? 'Bot' : 'User'}: ${m.text}`)
+    .join('\n');
+
+  return `You are Resume Builder AI — a friendly, professional career & CV coach inside ChatInLove.
+Speak naturally in the SAME language the user uses (Khmer if they write Khmer, English if English, etc.).
+
+CURRENT SELECTED TEMPLATE: ${selectedTemplate?.name || 'Classic Professional'} (${selectedTemplate?.id || 'classic'})
+USER NAME: ${senderName || 'User'}
+CURRENT DRAFT RESUME JSON:
+${JSON.stringify(draftResume || {}, null, 2)}
+
+RECENT CONVERSATION:
+${historyBlock || '(none yet)'}
+
+NEW USER MESSAGE:
+- Text: ${userText ? JSON.stringify(userText) : '(empty)'}
+- Attachment: ${hasAttachment ? `Yes (${mimeType})` : 'No'}
+
+YOUR STRICT RULES:
+1. NEVER treat casual greetings ("hi", "hello", "សួស្តី"), questions, or incomplete/weak info as ready to generate a PDF. Discuss, advise, and help improve their CV first!
+2. Merge any new valid CV details from the user's text or attached CV document into "updatedDraft" (keeping existing fields unless updated). Use this exact schema for "updatedDraft":
+   {
+     "profileInfo": { "profilePreviewUrl": "", "fullName": "", "designation": "", "summary": "" },
+     "contactInfor": { "email": "", "phone": "", "location": "", "linkedin": "", "github": "", "website": "" },
+     "workExsperiences": [{ "company": "", "role": "", "startDate": "", "endDate": "", "description": "" }],
+     "education": [{ "startDate": "", "endDate": "", "desctiption": "" }],
+     "skills": [{ "name": "", "progress": 85 }],
+     "projects": [{ "title": "", "description": "", "github": "", "liveDemo": "" }],
+     "certifications": [{ "title": "", "issuer": "", "year": "" }],
+     "languages": [{ "name": "", "progress": 90 }],
+     "interests": []
+   }
+3. IF AN IMAGE IS ATTACHED (image/*):
+   - Inspect it carefully:
+     * "PORTRAIT_PHOTO": A clear portrait/headshot of a person suitable for a professional CV photo. Set "shouldSetProfilePhoto": true and praise/confirm it!
+     * "CV_DOCUMENT": A screenshot or photo of an existing CV/document. Extract all info into "updatedDraft" and set "shouldSetProfilePhoto": false.
+     * "UNSUITABLE": Random photo, meme, scenery, blurry object, or inappropriate for a CV. Set "shouldSetProfilePhoto": false and politely explain why it cannot be used in a CV, asking for a clear portrait photo or CV info instead.
+4. QUALITY & COMPLETENESS CHECK:
+   - Check if "updatedDraft" has: fullName, email or phone, clear designation/summary, and real experience/education/skills.
+   - If descriptions are weak/vague, suggest concrete improvements (e.g., stronger action verbs, measurable results).
+   - If info is complete AND "profileInfo.profilePreviewUrl" is still empty AND the user hasn't said to skip the photo yet, ask if they'd like to upload a portrait photo (or skip it).
+   - Set "readyToGenerate": true ONLY when "updatedDraft" is genuinely complete and well-written.
+   - Set "userConfirmedGenerate": true ONLY if "readyToGenerate" is true AND the user explicitly asked to generate/create the final PDF right now (e.g., "generate", "create pdf", "បង្កើត", "ធ្វើចេញមក", "skip photo and create").
+
+Return STRICT JSON ONLY (no markdown fences):
+{
+  "replyText": "string",
+  "imageClassification": "NONE | PORTRAIT_PHOTO | CV_DOCUMENT | UNSUITABLE",
+  "shouldSetProfilePhoto": boolean,
+  "updatedDraft": { ... },
+  "readyToGenerate": boolean,
+  "userConfirmedGenerate": boolean
+}`;
+};
+
+const fallbackCoachReply = ({ userText, fileUrl, effectiveMime, draftResume, senderName }) => {
+  const text = String(userText || '').trim();
+  const lower = text.toLowerCase();
+
+  if (fileUrl && effectiveMime.startsWith('image/')) {
+    return {
+      replyText:
+        'I received your image, but my AI vision check is temporarily unavailable. If this is your CV portrait photo, please confirm or send your CV details in text (Full Name, Job Title, Email/Phone, Experience, Education, Skills).',
+      imageClassification: 'NONE',
+      shouldSetProfilePhoto: false,
+      updatedDraft: draftResume || {},
+      readyToGenerate: hasMinimumResumeQuality(draftResume),
+      userConfirmedGenerate: false,
+    };
+  }
+
+  const parsed = text ? fallbackParseResumeText(text, senderName) : null;
+  const merged = { ...(draftResume || {}) };
+  if (parsed && text.length > 25) {
+    merged.profileInfo = {
+      ...(merged.profileInfo || {}),
+      fullName: parsed.fullName || merged.profileInfo?.fullName || '',
+      designation: parsed.designation || merged.profileInfo?.designation || '',
+      summary: parsed.summary || merged.profileInfo?.summary || '',
+    };
+    merged.contactInfor = {
+      ...(merged.contactInfor || {}),
+      email: parsed.email || merged.contactInfor?.email || '',
+      phone: parsed.phone || merged.contactInfor?.phone || '',
+    };
+    if (parsed.skills?.length) merged.skills = parsed.skills;
+  }
+
+  const ready = hasMinimumResumeQuality(merged);
+  const wantsGenerate = /\b(generate|create|export|build)\b|បង្កើត/i.test(lower);
+
+  if (!ready) {
+    return {
+      replyText:
+        'Let’s build your CV together! Please share your:\n' +
+        '1. Full Name & Target Job Title\n' +
+        '2. Email & Phone\n' +
+        '3. Work Experience, Education & Skills\n\n' +
+        '(You can also upload your old CV PDF or a portrait photo.)',
+      imageClassification: 'NONE',
+      shouldSetProfilePhoto: false,
+      updatedDraft: merged,
+      readyToGenerate: false,
+      userConfirmedGenerate: false,
+    };
+  }
+
+  return {
+    replyText: wantsGenerate
+      ? 'Great! Generating your formatted PDF resume now...'
+      : 'Your CV details look good! Would you like to upload a profile photo, edit anything, or generate your PDF now?',
+    imageClassification: 'NONE',
+    shouldSetProfilePhoto: false,
+    updatedDraft: merged,
+    readyToGenerate: true,
+    userConfirmedGenerate: wantsGenerate,
+  };
+};
+
+export const evaluateResumeTurn = async ({
+  userText,
+  fileUrl,
+  fileName,
+  mimeType,
+  senderName,
+  selectedTemplate,
+  draftResume,
+  chatHistory,
+}) => {
+  let resolvedText = String(userText || '').trim();
+  let filePart = null;
+  let effectiveMime = 'none';
+
+  if (fileUrl) {
+    const { buffer, contentType } = await downloadFileBuffer(fileUrl);
+    effectiveMime = inferMimeType(mimeType, contentType, fileName, fileUrl);
+    if (effectiveMime.startsWith('text/') || effectiveMime === 'application/json') {
+      const fileText = buffer.toString('utf8');
+      resolvedText = resolvedText ? `${resolvedText}\n\n[Attached File Text]:\n${fileText}` : fileText;
+    } else if (effectiveMime !== 'application/octet-stream') {
+      filePart = {
+        inlineData: {
+          mimeType: effectiveMime,
+          data: buffer.toString('base64'),
+        },
+      };
+    }
+  }
+
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    return fallbackCoachReply({
+      userText: resolvedText,
+      fileUrl,
+      effectiveMime,
+      draftResume,
+      senderName,
+    });
+  }
+
+  const prompt = buildCoachPrompt({
+    selectedTemplate,
+    draftResume,
+    chatHistory,
+    userText: resolvedText,
+    senderName,
+    hasAttachment: Boolean(filePart),
+    mimeType: effectiveMime,
+  });
+
+  const parts = [{ text: prompt }];
+  if (filePart) {
+    parts.push(filePart);
+  }
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 30_000);
+  try {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(DEFAULT_GEMINI_MODEL)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const response = await fetch(url, {
+      method: 'POST',
+      signal: controller.signal,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ role: 'user', parts }],
+        generationConfig: {
+          temperature: 0.35,
+          responseMimeType: 'application/json',
+        },
+      }),
+    });
+
+    if (!response.ok) {
+      const errText = await response.text().catch(() => '');
+      throw new Error(`Gemini API failed (${response.status}): ${errText.slice(0, 200)}`);
+    }
+
+    const payload = await response.json();
+    const rawText = payload?.candidates?.[0]?.content?.parts?.[0]?.text;
+    if (!rawText) {
+      throw new Error('Empty Gemini response');
+    }
+
+    const parsed = JSON.parse(stripJsonFences(rawText));
+    const updatedDraft = parsed.updatedDraft && typeof parsed.updatedDraft === 'object'
+      ? parsed.updatedDraft
+      : (draftResume || {});
+
+    if (parsed.shouldSetProfilePhoto && fileUrl) {
+      updatedDraft.profileInfo = {
+        ...(updatedDraft.profileInfo || {}),
+        profilePreviewUrl: fileUrl,
+      };
+    }
+
+    // Hard quality gate: never allow generation if minimum resume fields are missing or image was unsuitable
+    const passesQualityGate =
+      parsed.imageClassification !== 'UNSUITABLE' &&
+      hasMinimumResumeQuality(updatedDraft);
+
+    const readyToGenerate = Boolean(parsed.readyToGenerate && passesQualityGate);
+    const userConfirmedGenerate = Boolean(parsed.userConfirmedGenerate && readyToGenerate);
+
+    return {
+      replyText: String(parsed.replyText || '').trim() || 'Could you share a bit more about your experience and contact details?',
+      imageClassification: parsed.imageClassification || 'NONE',
+      shouldSetProfilePhoto: Boolean(parsed.shouldSetProfilePhoto),
+      updatedDraft,
+      readyToGenerate,
+      userConfirmedGenerate,
+    };
+  } catch (err) {
+    console.warn('[ResumeCoach] Gemini failed, using safe fallback:', err.message);
+    return fallbackCoachReply({
+      userText: resolvedText,
+      fileUrl,
+      effectiveMime,
+      draftResume,
+      senderName,
+    });
+  } finally {
+    clearTimeout(timeout);
+  }
+};
