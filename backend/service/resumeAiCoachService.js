@@ -72,14 +72,42 @@ export const hasMinimumResumeQuality = (draft) => {
   return Boolean(fullName && hasContact && (workCount > 0 || eduCount > 0 || skillCount >= 2));
 };
 
-const buildCoachPrompt = ({ selectedTemplate, draftResume, chatHistory, userText, senderName, hasAttachment, mimeType }) => {
+const LANGUAGE_NAMES = {
+  en: 'English',
+  km: 'Khmer (ភាសាខ្មែរ)',
+  zh: 'Chinese (中文)',
+  vi: 'Vietnamese (Tiếng Việt)',
+  ja: 'Japanese (日本語)',
+  ko: 'Korean (한국어)',
+  fr: 'French (Français)',
+  es: 'Spanish (Español)',
+};
+
+const detectTargetLanguage = (userText, fallbackCode) => {
+  const text = String(userText || '');
+  if (/[\u1780-\u17FF]/.test(text)) return 'km';
+  if (/[\u3040-\u30FF]/.test(text)) return 'ja';
+  if (/[\uAC00-\uD7AF]/.test(text)) return 'ko';
+  if (/[\u4E00-\u9FFF]/.test(text)) return 'zh';
+  if (/[ăâđêôơưĂÂĐÊÔƠƯ]/.test(text)) return 'vi';
+  const normalizedFallback = String(fallbackCode || '').trim().toLowerCase();
+  if (LANGUAGE_NAMES[normalizedFallback]) return normalizedFallback;
+  return 'en';
+};
+
+const buildCoachPrompt = ({ selectedTemplate, draftResume, chatHistory, userText, senderName, targetLangCode, hasAttachment, mimeType }) => {
   const historyBlock = (chatHistory || [])
     .slice(-10)
     .map((m) => `${m.role === 'assistant' ? 'Bot' : 'User'}: ${m.text}`)
     .join('\n');
+  const targetLangName = LANGUAGE_NAMES[targetLangCode] || 'English';
 
   return `You are Resume Builder AI — a friendly, professional career & CV coach inside ChatInLove.
-Speak naturally in the SAME language the user uses (Khmer if they write Khmer, English if English, etc.).
+
+STRICT LANGUAGE RULE (CRITICAL):
+- You MUST write "replyText" ONLY in: ${targetLangName}.
+- NEVER mix another language's script or words (for example: NEVER output Thai, Lao, Chinese, or Vietnamese words when replying in Khmer or English; NEVER output Khmer words when replying in Vietnamese or English).
+- Common English technical terms (e.g., "CV", "PDF", "Template", "Skills", "Backend") are allowed if natural, and nothing else from other languages.
 
 CURRENT SELECTED TEMPLATE: ${selectedTemplate?.name || 'Classic Professional'} (${selectedTemplate?.id || 'classic'})
 USER NAME: ${senderName || 'User'}
@@ -95,7 +123,8 @@ NEW USER MESSAGE:
 
 YOUR STRICT RULES:
 1. NEVER treat casual greetings ("hi", "hello", "សួស្តី"), questions, or incomplete/weak info as ready to generate a PDF. Discuss, advise, and help improve their CV first!
-2. Merge any new valid CV details from the user's text or attached CV document into "updatedDraft" (keeping existing fields unless updated). Use this exact schema for "updatedDraft":
+2. If the user is asking to see templates / thumbnails (even with typos like "thumneil", "templete", "thumb", "គំរូ"), set "showTemplates": true so the system sends the template preview images.
+3. Merge any new valid CV details from the user's text or attached CV document into "updatedDraft" (keeping existing fields unless updated). Use this exact schema for "updatedDraft":
    {
      "profileInfo": { "profilePreviewUrl": "", "fullName": "", "designation": "", "summary": "" },
      "contactInfor": { "email": "", "phone": "", "location": "", "linkedin": "", "github": "", "website": "" },
@@ -121,7 +150,8 @@ YOUR STRICT RULES:
 
 Return STRICT JSON ONLY (no markdown fences):
 {
-  "replyText": "string",
+  "replyText": "string (strictly in ${targetLangName})",
+  "showTemplates": boolean,
   "imageClassification": "NONE | PORTRAIT_PHOTO | CV_DOCUMENT | UNSUITABLE",
   "shouldSetProfilePhoto": boolean,
   "updatedDraft": { ... },
@@ -200,6 +230,7 @@ export const evaluateResumeTurn = async ({
   fileName,
   mimeType,
   senderName,
+  senderLanguage,
   selectedTemplate,
   draftResume,
   chatHistory,
@@ -207,6 +238,7 @@ export const evaluateResumeTurn = async ({
   let resolvedText = String(userText || '').trim();
   let filePart = null;
   let effectiveMime = 'none';
+  const targetLangCode = detectTargetLanguage(resolvedText, senderLanguage);
 
   if (fileUrl) {
     const { buffer, contentType } = await downloadFileBuffer(fileUrl);
@@ -241,6 +273,7 @@ export const evaluateResumeTurn = async ({
     chatHistory,
     userText: resolvedText,
     senderName,
+    targetLangCode,
     hasAttachment: Boolean(filePart),
     mimeType: effectiveMime,
   });
@@ -300,6 +333,7 @@ export const evaluateResumeTurn = async ({
 
     return {
       replyText: String(parsed.replyText || '').trim() || 'Could you share a bit more about your experience and contact details?',
+      showTemplates: Boolean(parsed.showTemplates),
       imageClassification: parsed.imageClassification || 'NONE',
       shouldSetProfilePhoto: Boolean(parsed.shouldSetProfilePhoto),
       updatedDraft,
