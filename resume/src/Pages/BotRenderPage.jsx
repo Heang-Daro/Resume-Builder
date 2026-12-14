@@ -146,10 +146,22 @@ export default function BotRenderPage() {
         width: '794px',
         minHeight: '1123px',
         margin: '0 auto',
+        display: 'flex',
+        flexDirection: 'column',
         backgroundColor: '#ffffff',
         fontFamily: "'Noto Sans Khmer', 'Inter', sans-serif",
       }}
     >
+      <style>{`
+        #bot-resume-canvas > div {
+          flex: 1 1 auto;
+          min-height: 1123px !important;
+        }
+        @page {
+          size: A4;
+          margin: 0;
+        }
+      `}</style>
       <TemplateComponent
         data={normalizedData}
         template={{ theme: selectedTemplate.id, colorPalette: selectedTemplate.config?.colors ? [selectedTemplate.config.colors.primary] : undefined }}
