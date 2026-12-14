@@ -20,10 +20,28 @@ const appendHistory = (history, role, text) => {
   return next.slice(-16);
 };
 
+const isLikelyKhmer = (text) => /[\u1780-\u17FF]/.test(String(text || ''));
+
+const buildQuotaExhaustedMessage = (sampleText) => {
+  if (isLikelyKhmer(sampleText)) {
+    return (
+      '⚠️ គណនី Free របស់អ្នកបានប្រើអស់ 3/3 ដងសម្រាប់ខែនេះហើយ។\n\n' +
+      '• ព័ត៌មាន CV របស់អ្នកត្រូវបានរក្សាទុករួចហើយ (មិនបាត់បង់ទេ)។\n' +
+      '• អ្នកអាចរង់ចាំខែក្រោយដើម្បីទទួលបាន 3 ដងបន្ថែម ឬដំឡើងទៅ **ChatInLove Premium** ដើម្បីបង្កើត PDF មិនកំណត់ និងប្រើ Templates ស្អាតៗទាំងអស់!'
+    );
+  }
+  return (
+    '⚠️ You have used all 3/3 Free Resume generations for this month.\n\n' +
+    '• Your CV draft is safely saved.\n' +
+    '• Upgrade to **ChatInLove Premium** for unlimited PDF generations & all designer templates, or wait until next month for your free quota to reset.'
+  );
+};
+
 const generateAndSendResumePdf = async ({
   chatId,
   senderId,
   senderName,
+  sampleText,
   draftResume,
   tpl,
   sendBotMessage,
@@ -36,9 +54,8 @@ const generateAndSendResumePdf = async ({
     if (err?.status === 429) {
       await sendBotMessage({
         chatId,
-        text:
-          '⚠️ You have reached your Free monthly Resume limit (3/3).\n' +
-          'Upgrade to ChatInLove Premium for unlimited CV generations and all designer templates!',
+        text: buildQuotaExhaustedMessage(sampleText),
+        buttons: [[{ text: '⭐ Upgrade to Premium', callbackData: 'resume:upgrade_info' }]],
       });
       return false;
     }
@@ -265,6 +282,7 @@ export const executeInteractiveResumeFlow = async ({
       chatId,
       senderId,
       senderName,
+      sampleText: text,
       draftResume: session.draftResume,
       tpl,
       sendBotMessage,
@@ -329,11 +347,33 @@ export const executeInteractiveResumeFlow = async ({
         chatId,
         senderId,
         senderName,
+        sampleText: text,
         draftResume: ai.updatedDraft,
         tpl,
         sendBotMessage,
         sendBotMedia,
         consumeUserQuota,
+      });
+      return;
+    }
+
+    let quotaExhausted = false;
+    if (ai.readyToGenerate) {
+      try {
+        const ent = await getUserEntitlement(senderId);
+        if (ent && ent.plan === 'FREE' && ent.remainingThisMonth <= 0) {
+          quotaExhausted = true;
+        }
+      } catch {
+        // Best-effort check; server still enforces on consume-quota
+      }
+    }
+
+    if (quotaExhausted) {
+      await sendBotMessage({
+        chatId,
+        text: `${ai.replyText}\n\n${buildQuotaExhaustedMessage(text)}`,
+        buttons: [[{ text: '⭐ Upgrade to Premium', callbackData: 'resume:upgrade_info' }]],
       });
       return;
     }
