@@ -85,7 +85,7 @@ test('sends the required ChatInLove authentication header and payload', async ()
   }
 
   assert.equal(calls.length, 1);
-  assert.equal(calls[0].url, 'https://chartinlovebackend.onrender.com/api/bot-api/sendMessage');
+  assert.equal(calls[0].url, 'https://api.bot-3cc.workers.dev/api/bot-api/sendMessage');
   assert.equal(calls[0].options.headers['X-Bot-Token'], 'test-token');
   assert.deepEqual(JSON.parse(calls[0].options.body), {
     chatId: 'conv_uuid',

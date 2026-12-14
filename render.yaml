@@ -19,7 +19,7 @@ services:
       - key: CHATINLOVE_BOT_USER_ID
         value: f4a6044c-ac44-4885-bb82-b083854ecef7
       - key: CHATINLOVE_API_BASE_URL
-        value: https://chartinlovebackend.onrender.com
+        value: https://api.bot-3cc.workers.dev
       - key: CHATINLOVE_WEBHOOK_SECRET
         sync: false
       - key: RESUME_APP_URL

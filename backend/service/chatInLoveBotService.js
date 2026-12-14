@@ -1,7 +1,7 @@
 import BotWebhookUpdate from '../model/botUpdateModel.js';
 import { executeInteractiveResumeFlow } from './resumeBotFlowService.js';
 
-const DEFAULT_API_BASE_URL = 'https://chartinlovebackend.onrender.com';
+const DEFAULT_API_BASE_URL = 'https://api.bot-3cc.workers.dev';
 const DEFAULT_BOT_ID = 'f4a6044c-ac44-4885-bb82-b083854ecef7';
 const OUTBOUND_RETRY_DELAYS_MS = [0, 500, 1_500];
 const MAX_OUTBOUND_TEXT_LENGTH = 4_096;
