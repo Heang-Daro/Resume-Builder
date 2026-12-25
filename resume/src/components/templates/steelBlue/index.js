@@ -9,6 +9,7 @@ const SteelBlueTemplateWrapper = (props) =>
 export default {
   id: config.id,
   name: config.name,
+  thumbnail: '/thumbnails/steelBlue.png',
   component: SteelBlueTemplateWrapper,
   config,
   theme: config.theme,

@@ -9,6 +9,7 @@ const CharcoalCurveTemplateWrapper = (props) =>
 export default {
   id: config.id,
   name: config.name,
+  thumbnail: '/thumbnails/charcoalCurve.png',
   component: CharcoalCurveTemplateWrapper,
   config,
   theme: config.theme,
