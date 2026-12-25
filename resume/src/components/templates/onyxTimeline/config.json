@@ -1,0 +1,26 @@
+{
+  "id": "onyxTimeline",
+  "name": "Onyx Timeline",
+  "background": {
+    "type": "solid",
+    "color": "#2F2F2F"
+  },
+  "font": {
+    "family": "Inter",
+    "size": 16,
+    "weight": 700
+  },
+  "colors": {
+    "primary": "#2F2F2F",
+    "secondary": "#FFFFFF",
+    "text": "#111827",
+    "muted": "#4B5563"
+  },
+  "shapes": [
+    { "type": "circle", "position": "sidebar-top", "size": "lg", "opacity": 1 }
+  ],
+  "spacing": { "sectionGap": "20px", "cardRadius": "0px" },
+  "animation": { "type": "fade", "duration": 220 },
+  "theme": { "light": {}, "dark": {}, "auto": true },
+  "responsive": { "mobile": true, "tablet": true, "desktop": true }
+}

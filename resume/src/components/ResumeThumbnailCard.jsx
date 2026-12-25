@@ -7,6 +7,7 @@ const TEMPLATE_DETAILS = {
   coffee: { badge: 'Warm', meta: 'Editorial layout' },
   headerBanner: { badge: 'Modern', meta: 'Banner layout' },
   minimal: { badge: 'ATS-Friendly', meta: 'Minimal layout' },
+  onyxTimeline: { badge: 'New', meta: 'Onyx timeline' },
   premiumGrey: { badge: 'Pro', meta: 'Executive layout' },
   premiumTeal: { badge: 'Pro', meta: 'Modern layout' },
   steelBlue: { badge: 'New', meta: 'Steel blue sidebar' },

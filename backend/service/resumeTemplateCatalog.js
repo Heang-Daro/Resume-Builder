@@ -64,6 +64,16 @@ export const RESUME_TEMPLATE_CATALOG = [
     description: 'Steel-blue sidebar with circular photo, skill bars, and star language ratings.',
   },
   {
+    id: 'onyxTimeline',
+    name: 'Onyx Timeline',
+    tier: 'FREE',
+    layout: 'sidebar-left',
+    primaryHex: '#2F2F2F',
+    accentHex: '#1F2937',
+    bgHex: '#FFFFFF',
+    description: 'Dark onyx sidebar with overlapping portrait and vertical timeline.',
+  },
+  {
     id: 'headerBanner',
     name: 'Executive Header Banner',
     tier: 'PREMIUM',
