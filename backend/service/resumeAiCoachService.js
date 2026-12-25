@@ -83,13 +83,21 @@ const LANGUAGE_NAMES = {
   es: 'Spanish (Español)',
 };
 
-const detectTargetLanguage = (userText, fallbackCode) => {
-  const text = String(userText || '');
-  if (/[\u1780-\u17FF]/.test(text)) return 'km';
-  if (/[\u3040-\u30FF]/.test(text)) return 'ja';
-  if (/[\uAC00-\uD7AF]/.test(text)) return 'ko';
-  if (/[\u4E00-\u9FFF]/.test(text)) return 'zh';
-  if (/[ăâđêôơưĂÂĐÊÔƠƯ]/.test(text)) return 'vi';
+const detectTargetLanguage = (userText, fallbackCode, chatHistory = []) => {
+  const text = String(userText || '').trim();
+  const lower = text.toLowerCase();
+  if (/[\u1780-\u17FF]/.test(text) || /\b(khmer|cambodian)\b/i.test(lower)) return 'km';
+  if (/[\u3040-\u30FF]/.test(text) || /\bjapanese\b/i.test(lower)) return 'ja';
+  if (/[\uAC00-\uD7AF]/.test(text) || /\bkorean\b/i.test(lower)) return 'ko';
+  if (/[\u4E00-\u9FFF]/.test(text) || /\bchinese\b/i.test(lower)) return 'zh';
+  if (/[ăâđêôơưĂÂĐÊÔƠƯ]/.test(text) || /\bvietnamese\b/i.test(lower)) return 'vi';
+
+  const recentText = (chatHistory || [])
+    .slice(-4)
+    .map((m) => String(m?.text || ''))
+    .join(' ');
+  if (/[\u1780-\u17FF]/.test(recentText)) return 'km';
+
   const normalizedFallback = String(fallbackCode || '').trim().toLowerCase();
   if (LANGUAGE_NAMES[normalizedFallback]) return normalizedFallback;
   return 'en';
@@ -253,7 +261,7 @@ export const evaluateResumeTurn = async ({
   let resolvedText = String(userText || '').trim();
   let filePart = null;
   let effectiveMime = 'none';
-  const targetLangCode = detectTargetLanguage(resolvedText, senderLanguage);
+  const targetLangCode = detectTargetLanguage(resolvedText, senderLanguage, chatHistory);
 
   if (fileUrl) {
     const { buffer, contentType } = await downloadFileBuffer(fileUrl);
@@ -301,30 +309,44 @@ export const evaluateResumeTurn = async ({
 
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 30_000);
+  const candidateModels = [...new Set([DEFAULT_GEMINI_MODEL, 'gemini-2.5-flash'])];
   try {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(DEFAULT_GEMINI_MODEL)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-    const response = await fetch(url, {
-      method: 'POST',
-      signal: controller.signal,
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{ role: 'user', parts }],
-        generationConfig: {
-          temperature: 0.35,
-          responseMimeType: 'application/json',
-        },
-      }),
-    });
+    let rawText = null;
+    let lastError = null;
 
-    if (!response.ok) {
-      const errText = await response.text().catch(() => '');
-      throw new Error(`Gemini API failed (${response.status}): ${errText.slice(0, 200)}`);
+    for (const modelName of candidateModels) {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const response = await fetch(url, {
+        method: 'POST',
+        signal: controller.signal,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ role: 'user', parts }],
+          generationConfig: {
+            temperature: 0.35,
+            responseMimeType: 'application/json',
+          },
+        }),
+      });
+
+      if (!response.ok) {
+        const errText = await response.text().catch(() => '');
+        lastError = new Error(`Gemini API failed (${response.status}): ${errText.slice(0, 200)}`);
+        if ([404, 429, 500, 503].includes(response.status)) {
+          console.warn(`[ResumeCoach] Model ${modelName} failed (${response.status}), trying fallback model if available`);
+          continue;
+        }
+        throw lastError;
+      }
+
+      const payload = await response.json();
+      rawText = payload?.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (rawText) break;
+      lastError = new Error('Empty Gemini response');
     }
 
-    const payload = await response.json();
-    const rawText = payload?.candidates?.[0]?.content?.parts?.[0]?.text;
     if (!rawText) {
-      throw new Error('Empty Gemini response');
+      throw lastError || new Error('Empty Gemini response');
     }
 
     const parsed = JSON.parse(stripJsonFences(rawText));
