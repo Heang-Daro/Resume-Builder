@@ -147,6 +147,8 @@ YOUR STRICT RULES:
    - If info is complete AND "profileInfo.profilePreviewUrl" is still empty AND the user hasn't said to skip the photo yet, ask if they'd like to upload a portrait photo (or skip it).
    - Set "readyToGenerate": true ONLY when "updatedDraft" is genuinely complete and well-written.
    - Set "userConfirmedGenerate": true ONLY if "readyToGenerate" is true AND the user explicitly asked to generate/create the final PDF right now (e.g., "generate", "create pdf", "បង្កើត", "ធ្វើចេញមក", "skip photo and create").
+5. REVIEWING / SHOWING CURRENT CV DRAFT:
+   - Whenever the user asks to see, check, or review their saved CV information (e.g. "មើលព័ត៌មាន", "show my info", "review"), you MUST explicitly print the actual populated fields from "CURRENT DRAFT RESUME JSON" inside "replyText" (Name, Job Title, Contact, Summary, Experience, Education, Skills, Languages, Photo uploaded or not) — NEVER say "Here is your CV info" without listing the actual details! If "CURRENT DRAFT RESUME JSON" is empty, tell them clearly that no CV info has been saved yet and ask for their details.
 
 Return STRICT JSON ONLY (no markdown fences):
 {
