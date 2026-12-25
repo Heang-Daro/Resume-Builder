@@ -9,6 +9,7 @@ const HeaderBannerTemplateWrapper = (props) =>
 export default {
   id: config.id,
   name: config.name,
+  thumbnail: '/thumbnails/headerBanner.png',
   component: HeaderBannerTemplateWrapper,
   config,
   theme: config.theme,

@@ -9,6 +9,7 @@ const MinimalTemplateWrapper = (props) =>
 export default {
   id: config.id,
   name: config.name,
+  thumbnail: '/thumbnails/minimal.png',
   component: MinimalTemplateWrapper,
   config,
   theme: config.theme,

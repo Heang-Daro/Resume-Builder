@@ -9,6 +9,7 @@ const PremiumTealTemplateWrapper = (props) =>
 export default {
   id: config.id,
   name: config.name,
+  thumbnail: '/thumbnails/premiumTeal.png',
   component: PremiumTealTemplateWrapper,
   config,
   theme: config.theme,

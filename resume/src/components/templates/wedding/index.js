@@ -78,6 +78,7 @@ const WeddingTemplateWrapper = (props) => {
 export default {
   id: config.id,
   name: config.name,
+  thumbnail: '/thumbnails/wedding.png',
   component: WeddingTemplateWrapper,
   config,
   theme: config.theme,

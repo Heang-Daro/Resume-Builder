@@ -9,6 +9,7 @@ const CoffeeTemplateWrapper = (props) =>
 export default {
   id: config.id,
   name: config.name,
+  thumbnail: '/thumbnails/coffee.png',
   component: CoffeeTemplateWrapper,
   config,
   theme: config.theme,

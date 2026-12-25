@@ -9,6 +9,7 @@ const PremiumGreyTemplateWrapper = (props) =>
 export default {
   id: config.id,
   name: config.name,
+  thumbnail: '/thumbnails/premiumGrey.png',
   component: PremiumGreyTemplateWrapper,
   config,
   theme: config.theme,
