@@ -309,12 +309,16 @@ export const evaluateResumeTurn = async ({
 
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 30_000);
-  const candidateModels = [...new Set([DEFAULT_GEMINI_MODEL, 'gemini-2.5-flash'])];
+  const candidateModels = [...new Set([DEFAULT_GEMINI_MODEL, 'gemini-3.5-flash', DEFAULT_GEMINI_MODEL])];
   try {
     let rawText = null;
     let lastError = null;
 
-    for (const modelName of candidateModels) {
+    for (let idx = 0; idx < candidateModels.length; idx += 1) {
+      const modelName = candidateModels[idx];
+      if (idx > 0) {
+        await new Promise((r) => setTimeout(r, 800));
+      }
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(apiKey)}`;
       const response = await fetch(url, {
         method: 'POST',
