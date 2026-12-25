@@ -136,8 +136,9 @@ YOUR STRICT RULES:
      "languages": [{ "name": "", "progress": 90 }],
      "interests": []
    }
-3. IF AN IMAGE IS ATTACHED (image/*):
-   - Inspect it carefully:
+3. IF AN IMAGE OR PDF DOCUMENT IS ATTACHED:
+   - If PDF/document (application/pdf or text): Read and extract all CV details (Name, Role, Email, Phone, Address, Summary, Work Experience, Education, Skills, Languages, Certifications, Projects) into "updatedDraft", set "shouldSetProfilePhoto": false, and summarize the extracted info for the user to review!
+   - If IMAGE (image/*): Inspect it carefully:
      * "PORTRAIT_PHOTO": A clear portrait/headshot of a person suitable for a professional CV photo. Set "shouldSetProfilePhoto": true and praise/confirm it!
      * "CV_DOCUMENT": A screenshot or photo of an existing CV/document. Extract all info into "updatedDraft" and set "shouldSetProfilePhoto": false.
      * "UNSUITABLE": Random photo, meme, scenery, blurry object, or inappropriate for a CV. Set "shouldSetProfilePhoto": false and politely explain why it cannot be used in a CV, asking for a clear portrait photo or CV info instead.
@@ -165,6 +166,18 @@ Return STRICT JSON ONLY (no markdown fences):
 const fallbackCoachReply = ({ userText, fileUrl, effectiveMime, draftResume, senderName }) => {
   const text = String(userText || '').trim();
   const lower = text.toLowerCase();
+
+  if (fileUrl && effectiveMime === 'application/pdf') {
+    return {
+      replyText:
+        'I received your PDF file, but my AI PDF reader is temporarily unavailable. Please paste your CV text here (Full Name, Job Title, Email/Phone, Experience, Education, Skills) and I will format it right away!',
+      imageClassification: 'NONE',
+      shouldSetProfilePhoto: false,
+      updatedDraft: draftResume || {},
+      readyToGenerate: hasMinimumResumeQuality(draftResume),
+      userConfirmedGenerate: false,
+    };
+  }
 
   if (fileUrl && effectiveMime.startsWith('image/')) {
     return {
@@ -260,6 +273,7 @@ export const evaluateResumeTurn = async ({
 
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
+    console.warn('[ResumeCoach] GEMINI_API_KEY is not configured; using fallback reply');
     return fallbackCoachReply({
       userText: resolvedText,
       fileUrl,
