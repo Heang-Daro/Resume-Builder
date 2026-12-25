@@ -15,9 +15,11 @@ const Register = ({ setCurrentPage }) => {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const onHandlerSingup = async (e) => {
     e.preventDefault();
+    if (isSubmitting) return;
 
     const normalizedEmail = email.trim().toLowerCase();
 
@@ -41,22 +43,30 @@ const Register = ({ setCurrentPage }) => {
     }
 
     setError('');
-     const promise =  Auth.Register({
-        username: name,
-        email: normalizedEmail,
-        password: password
-      })
-    toast.promise(promise,'Register successed','Failed to register');
+    setIsSubmitting(true);
+    const promise = Auth.Register({
+      username: name.trim(),
+      email: normalizedEmail,
+      password: password
+    });
+    toast.promise(promise, {
+      loading: 'Registering...',
+      success: <b>Registered!</b>,
+      error: (err) => <b>{err?.message || 'Registration failed'}</b>,
+    });
     try {
       const data = await promise;
       if (data) {
         updateUser(data, data.token);
-        setCurrentPage("");
+        setCurrentPage?.("");
         navigate('/dashboad');
       }
-    } catch (error) {
-      console.log(error.response);
-      toast.error(error.response?.data?.message || "Registration failed");
+    } catch (err) {
+      console.log(err);
+      const msg = err?.message || err?.response?.data?.message || "Registration failed";
+      setError(msg);
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -83,9 +93,10 @@ const Register = ({ setCurrentPage }) => {
 
         <button
           type="submit"
-          className="w-full bg-gradient-primary text-yellow-300 font-bold py-2 rounded-lg hover:bg-blue-700"
+          disabled={isSubmitting}
+          className="w-full bg-gradient-primary text-yellow-300 font-bold py-2 rounded-lg hover:bg-blue-700 disabled:opacity-60"
         >
-          Register
+          {isSubmitting ? 'Registering...' : 'Register'}
         </button>
 
         <div className="justify-center flex">

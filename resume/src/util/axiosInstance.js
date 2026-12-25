@@ -3,7 +3,7 @@ import axios from 'axios'
 import { API_PATHS, BASE_URL } from './apiUrl'
 const axiosInstance = axios.create({
     baseURL: BASE_URL,
-    timeout: 10000,
+    timeout: 30000,
     headers: { }
 })
 axiosInstance.interceptors.request.use(
@@ -32,7 +32,7 @@ axiosInstance.interceptors.response.use(
                 console.error("Server error")
             }
         }
-        else if(error.code === "ECONNABORTEO"){
+        else if(error.code === "ECONNABORTED"){
             console.error("Request timeout ")
         }
         return Promise.reject(error)
