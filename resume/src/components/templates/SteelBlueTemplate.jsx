@@ -13,8 +13,10 @@ import {
   FolderGit2,
   Award,
   Star,
+  FolderKanban,
   User,
 } from 'lucide-react';
+import PortfolioQrCode from './PortfolioQrCode.jsx';
 
 const isEmpty = (val) => !val || (typeof val === 'string' && val.trim() === '');
 
@@ -86,6 +88,7 @@ const SteelBlueTemplate = ({ data, fontFamily, accentColor, isThumbnail }) => {
     { icon: Globe, label: 'Website', value: contact.website },
     { icon: Link, label: 'LinkedIn', value: contact.linkedin },
     { icon: Link2, label: 'GitHub', value: contact.github },
+    { icon: FolderKanban, label: 'Portfolio', value: contact.portfolio },
   ].filter((item) => !isEmpty(item.value));
 
   const nameParts = String(profile.fullName || 'YOUR Name').trim().split(/\s+/);
@@ -181,6 +184,13 @@ const SteelBlueTemplate = ({ data, fontFamily, accentColor, isThumbnail }) => {
                 <li key={idx}>{item}</li>
               ))}
             </ul>
+          </section>
+        )}
+
+        {/* Portfolio QR Code */}
+        {!isEmpty(contact.portfolio) && (
+          <section className="pt-1 flex justify-center">
+            <PortfolioQrCode url={contact.portfolio} size={70} darkBg />
           </section>
         )}
       </aside>

@@ -28,7 +28,8 @@ const ResumeScema = new mongoose.Schema({
         location:String,
         linkedin:String,
         github:String,
-        website:String, 
+        website:String,
+        portfolio:String,
     },
     workExsperiences:[
         {

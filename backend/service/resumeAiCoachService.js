@@ -135,7 +135,7 @@ YOUR STRICT RULES:
 3. Merge any new valid CV details from the user's text or attached CV document into "updatedDraft" (keeping existing fields unless updated). Use this exact schema for "updatedDraft":
    {
      "profileInfo": { "profilePreviewUrl": "", "fullName": "", "designation": "", "summary": "" },
-     "contactInfor": { "email": "", "phone": "", "location": "", "linkedin": "", "github": "", "website": "" },
+     "contactInfor": { "email": "", "phone": "", "location": "", "linkedin": "", "github": "", "website": "", "portfolio": "" },
      "workExsperiences": [{ "company": "", "role": "", "startDate": "", "endDate": "", "description": "" }],
      "education": [{ "startDate": "", "endDate": "", "desctiption": "" }],
      "skills": [{ "name": "", "progress": 85 }],

@@ -2,8 +2,9 @@ import React from 'react'
 import {
   Mail, Phone, MapPin, Globe, Link, Link2,
   ExternalLink, Briefcase, GraduationCap,
-  Code2, FolderGit2, Award, Heart, Calendar, Languages, User
+  Code2, FolderGit2, Award, Heart, Calendar, Languages, FolderKanban, User
 } from 'lucide-react'
+import PortfolioQrCode from './PortfolioQrCode.jsx'
 
 const isEmpty = (val) => !val || (typeof val === 'string' && val.trim() === '')
 
@@ -34,6 +35,7 @@ const PremiumGreyTemplate = ({ data, fontFamily, accentColor, bg_image, shape_im
     { icon: Globe,  value: contact.website  },
     { icon: Link,   value: contact.linkedin },
     { icon: Link2,  value: contact.github   },
+    { icon: FolderKanban, value: contact.portfolio },
   ].filter(i => !isEmpty(i.value))
 
   return (
@@ -134,6 +136,13 @@ const PremiumGreyTemplate = ({ data, fontFamily, accentColor, bg_image, shape_im
                 • {name}
               </span>
             ))}
+          </div>
+        )}
+
+        {/* Portfolio QR Code */}
+        {!isEmpty(contact.portfolio) && (
+          <div className="pt-4 flex justify-center">
+            <PortfolioQrCode url={contact.portfolio} size={68} darkBg />
           </div>
         )}
       </div>

@@ -87,6 +87,7 @@ const toRawResumeShape = (input) => {
       linkedin: input.linkedin || '',
       github: input.github || '',
       website: input.website || '',
+      portfolio: input.portfolio || '',
     },
     workExsperiences: Array.isArray(input.workExsperiences) ? input.workExsperiences : [],
     education: Array.isArray(input.education) ? input.education : [],

@@ -13,8 +13,10 @@ import {
   Award,
   Languages,
   Heart,
+  FolderKanban,
   User,
 } from 'lucide-react';
+import PortfolioQrCode from './PortfolioQrCode.jsx';
 
 const isEmpty = (val) => !val || (typeof val === 'string' && val.trim() === '');
 
@@ -55,6 +57,7 @@ const WeddingTemplate = ({ data, fontFamily, accentColor, isThumbnail }) => {
     { icon: Globe, value: contact.website },
     { icon: Link, value: contact.linkedin },
     { icon: Link2, value: contact.github },
+    { icon: FolderKanban, value: contact.portfolio },
   ].filter((item) => !isEmpty(item.value));
 
   return (
@@ -289,6 +292,12 @@ const WeddingTemplate = ({ data, fontFamily, accentColor, isThumbnail }) => {
                     </span>
                   ))}
                 </div>
+              </section>
+            )}
+
+            {!isEmpty(contact.portfolio) && (
+              <section className="pt-2 flex justify-start">
+                <PortfolioQrCode url={contact.portfolio} size={68} />
               </section>
             )}
           </div>

@@ -22,12 +22,13 @@ export function ResumeDataComponent(resume) {
     },
 
     contact: {
-      email:    resume.contactInfor?.email    || '',
-      phone:    resume.contactInfor?.phone    || '',
-      location: resume.contactInfor?.location || '',
-      linkedin: resume.contactInfor?.linkedin || '',
-      github:   resume.contactInfor?.github   || '',
-      website:  resume.contactInfor?.website  || '',
+      email:     resume.contactInfor?.email     || '',
+      phone:     resume.contactInfor?.phone     || '',
+      location:  resume.contactInfor?.location  || '',
+      linkedin:  resume.contactInfor?.linkedin  || '',
+      github:    resume.contactInfor?.github    || '',
+      website:   resume.contactInfor?.website   || '',
+      portfolio: resume.contactInfor?.portfolio || '',
     },
 
     // ── Arrays: filter out empty placeholder rows ─────────────────────────
@@ -80,7 +81,7 @@ export function ResumeDataComponent(resume) {
 function emptyData() {
   return {
     profile: { profilePreviewUrl:'', fullName:'', designation:'', summary:'' },
-    contact: { email:'', phone:'', location:'', linkedin:'', github:'', website:'' },
+    contact: { email:'', phone:'', location:'', linkedin:'', github:'', website:'', portfolio:'' },
     work: [], education: [], skills: [], projects: [],
     certifications: [], languages: [], interests: [],
   }

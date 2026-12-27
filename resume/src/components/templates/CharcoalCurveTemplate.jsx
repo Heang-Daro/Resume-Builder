@@ -1,5 +1,6 @@
 import React from 'react';
-import { Mail, Phone, MapPin, Globe, Link, Link2, User } from 'lucide-react';
+import { Mail, Phone, MapPin, Globe, Link, Link2, FolderKanban, User } from 'lucide-react';
+import PortfolioQrCode from './PortfolioQrCode.jsx';
 
 const isEmpty = (val) => !val || (typeof val === 'string' && val.trim() === '');
 
@@ -44,6 +45,7 @@ const CharcoalCurveTemplate = ({ data, fontFamily, accentColor, isThumbnail }) =
     { icon: Globe, value: contact.website },
     { icon: Link, value: contact.linkedin },
     { icon: Link2, value: contact.github },
+    { icon: FolderKanban, value: contact.portfolio },
   ].filter((item) => !isEmpty(item.value));
 
   return (
@@ -156,6 +158,13 @@ const CharcoalCurveTemplate = ({ data, fontFamily, accentColor, isThumbnail }) =
                   </li>
                 ))}
               </ul>
+            </section>
+          )}
+
+          {/* Portfolio QR Code */}
+          {!isEmpty(contact.portfolio) && (
+            <section className="pt-1 flex justify-center">
+              <PortfolioQrCode url={contact.portfolio} size={68} darkBg />
             </section>
           )}
         </aside>
