@@ -80,23 +80,23 @@ const OnyxTimelineTemplate = ({ data, fontFamily, accentColor, isThumbnail }) =>
       <aside className="w-[38%] pl-5 flex flex-col shrink-0">
         <div className="h-24 bg-white" />
         <div
-          className="flex-1 px-6 pb-8 pt-20 text-gray-100 relative flex flex-col gap-6"
+          className="flex-1 px-6 pb-8 pt-24 text-gray-100 relative flex flex-col gap-6"
           style={{ backgroundColor: onyx }}
         >
           {/* Overlapping Circular Portrait */}
-          <div className="absolute -top-20 left-1/2 -translate-x-1/2">
+          <div className="absolute -top-22 left-1/2 -translate-x-1/2">
             {profile.profilePreviewUrl ? (
               <img
                 src={profile.profilePreviewUrl}
                 alt={profile.fullName || 'Profile'}
-                className="w-40 h-40 rounded-full object-cover border-[6px] border-white shadow-lg bg-white"
+                className="w-44 h-44 rounded-full object-cover border-[6px] border-white shadow-lg bg-white"
               />
             ) : (
               <div
-                className="w-40 h-40 rounded-full border-[6px] border-white bg-gray-100 flex items-center justify-center shadow-lg"
+                className="w-44 h-44 rounded-full border-[6px] border-white bg-gray-100 flex items-center justify-center shadow-lg"
                 style={{ color: onyx }}
               >
-                <User size={56} />
+                <User size={60} />
               </div>
             )}
           </div>
@@ -120,12 +120,35 @@ const OnyxTimelineTemplate = ({ data, fontFamily, accentColor, isThumbnail }) =>
           {skills.length > 0 && (
             <section>
               <SidebarHeader icon={Settings}>Skills</SidebarHeader>
-              <ul className="space-y-1.5 text-xs text-gray-200 list-disc pl-4">
-                {skills.map((skill, idx) => (
-                  <li key={idx} className="leading-snug">
-                    {skill.name}
-                  </li>
-                ))}
+              <ul className="space-y-2 text-xs text-gray-200 list-disc pl-4">
+                {skills.map((skill, idx) => {
+                  const rawName = String(skill.name || '');
+                  const colonIdx = rawName.indexOf(':');
+                  const hasSubItems = colonIdx > 0 && rawName.slice(colonIdx + 1).trim().length > 0;
+                  if (!hasSubItems) {
+                    return (
+                      <li key={idx} className="leading-snug">
+                        {rawName}
+                      </li>
+                    );
+                  }
+                  const groupTitle = rawName.slice(0, colonIdx).trim();
+                  const subItems = rawName
+                    .slice(colonIdx + 1)
+                    .split(/[;\n]/)
+                    .map((s) => s.trim())
+                    .filter(Boolean);
+                  return (
+                    <li key={idx} className="leading-snug">
+                      <span className="font-semibold text-white">{groupTitle}:</span>
+                      <ul className="mt-1 space-y-0.5 list-[circle] pl-4 text-[11px] text-gray-200">
+                        {subItems.map((sub, sIdx) => (
+                          <li key={sIdx}>{sub}</li>
+                        ))}
+                      </ul>
+                    </li>
+                  );
+                })}
               </ul>
             </section>
           )}
@@ -233,11 +256,26 @@ const OnyxTimelineTemplate = ({ data, fontFamily, accentColor, isThumbnail }) =>
                       {item.endDate}
                     </div>
                   )}
-                  {!isEmpty(item.description) && (
-                    <p className="text-xs leading-relaxed text-gray-700 whitespace-pre-line">
-                      {item.description}
-                    </p>
-                  )}
+                  {!isEmpty(item.description) && (() => {
+                    const lines = String(item.description)
+                      .split(/\r?\n/)
+                      .map((l) => l.replace(/^[•\-*]\s*/, '').trim())
+                      .filter(Boolean);
+                    if (lines.length > 1) {
+                      return (
+                        <ul className="mt-1 space-y-1 list-disc pl-4 text-xs leading-relaxed text-gray-700">
+                          {lines.map((line, lIdx) => (
+                            <li key={lIdx}>{line}</li>
+                          ))}
+                        </ul>
+                      );
+                    }
+                    return (
+                      <p className="text-xs leading-relaxed text-gray-700 whitespace-pre-line">
+                        {item.description}
+                      </p>
+                    );
+                  })()}
                 </div>
               ))}
             </div>

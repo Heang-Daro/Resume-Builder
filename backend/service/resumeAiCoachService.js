@@ -146,6 +146,8 @@ YOUR STRICT RULES:
    }
 3. IF AN IMAGE OR PDF DOCUMENT IS ATTACHED:
    - If PDF/document (application/pdf or text): Read and extract all CV details (Name, Role, Email, Phone, Address, Summary, Work Experience, Education, Skills, Languages, Certifications, Projects) into "updatedDraft", set "shouldSetProfilePhoto": false, and summarize the extracted info for the user to review!
+     * Preserve bullet points in workExsperiences[].description as newline-separated lines ("• Point 1\n• Point 2") instead of merging them into one paragraph.
+     * Preserve skill sub-items in skills[].name using "Category: item 1; item 2" format (e.g. "Technical Support: Troubleshooting hardware and software; User support") instead of dropping the details.
    - If IMAGE (image/*): Inspect it carefully:
      * "PORTRAIT_PHOTO": A clear portrait/headshot of a person suitable for a professional CV photo. Set "shouldSetProfilePhoto": true and praise/confirm it!
      * "CV_DOCUMENT": A screenshot or photo of an existing CV/document. Extract all info into "updatedDraft" and set "shouldSetProfilePhoto": false.
