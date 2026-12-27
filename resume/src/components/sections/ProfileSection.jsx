@@ -6,6 +6,49 @@ import { removeBackground } from "@imgly/background-removal";
 // Background removal runs much faster on smaller images — the model
 // doesn't need full resolution to produce a clean mask.
 const MAX_BG_REMOVAL_DIM = 1024;
+const MAX_UPLOAD_DIM = 1200;
+const UPLOAD_QUALITY = 0.9;
+
+function resizeFileForUpload(file, maxDim = MAX_UPLOAD_DIM, quality = UPLOAD_QUALITY) {
+  return new Promise((resolve, reject) => {
+    const img = new window.Image();
+    const url = URL.createObjectURL(file);
+
+    img.onload = () => {
+      const { width, height } = img;
+      const scale = Math.min(1, maxDim / Math.max(width, height));
+      const w = Math.max(1, Math.round(width * scale));
+      const h = Math.max(1, Math.round(height * scale));
+
+      const canvas = document.createElement("canvas");
+      canvas.width = w;
+      canvas.height = h;
+
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(img, 0, 0, w, h);
+
+      const outType = file.type === "image/png" ? "image/png" : "image/jpeg";
+      const outName = (file.name || "profile").replace(/\.[^.]+$/, "") + (outType === "image/png" ? ".png" : ".jpg");
+
+      canvas.toBlob(
+        (blob) => {
+          URL.revokeObjectURL(url);
+          if (!blob) return reject(new Error("Failed to resize image"));
+          resolve(new File([blob], outName, { type: outType }));
+        },
+        outType,
+        quality
+      );
+    };
+
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error("Failed to load image for resizing"));
+    };
+
+    img.src = url;
+  });
+}
 
 // ─────────────────────────────
 // Resize a File down to maxDim (longest side), returns a new File
@@ -284,18 +327,24 @@ export default function ProfileSection({
 
   const handleImageChange = async (e) => {
     const selectedFile = e.target.files?.[0];
+    e.target.value = "";
 
     if (!selectedFile) return;
 
-    const resizedFile = await resizeFileForUpload(selectedFile, MAX_UPLOAD_DIM, UPLOAD_QUALITY);
+    try {
+      const resizedFile = await resizeFileForUpload(selectedFile, MAX_UPLOAD_DIM, UPLOAD_QUALITY);
 
-    setFile(resizedFile);
-    setProfileFile(resizedFile);
+      setFile(resizedFile);
+      setProfileFile(resizedFile);
 
-    const base64 = await fileToBase64(resizedFile);
+      const base64 = await fileToBase64(resizedFile);
 
-    setPreview(base64);
-    set("profilePreviewUrl", base64);
+      setPreview(base64);
+      set("profilePreviewUrl", base64);
+    } catch (err) {
+      console.error("Image upload failed:", err);
+      alert("Failed to process image. Please try another JPEG or PNG photo.");
+    }
   };
 
   const handleRemoveBackground = async () => {
