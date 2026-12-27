@@ -127,13 +127,38 @@ function CropModal({ src, onCancel, onApply }) {
   const clampBox = useCallback(
     (next) => {
       let { x, y, size } = next;
-      size = Math.max(30, Math.min(size, stageSize.w, stageSize.h));
+      const maxSize = Math.min(stageSize.w, stageSize.h);
+      size = Math.max(30, Math.min(size, maxSize));
       x = Math.max(0, Math.min(x, stageSize.w - size));
       y = Math.max(0, Math.min(y, stageSize.h - size));
       return { x, y, size };
     },
     [stageSize]
   );
+
+  const onPointerMove = useCallback(
+    (e) => {
+      const d = dragState.current;
+      if (!d) return;
+
+      const dx = e.clientX - d.startX;
+      const dy = e.clientY - d.startY;
+
+      if (d.mode === "move") {
+        setBox(clampBox({ ...d.startBox, x: d.startBox.x + dx, y: d.startBox.y + dy }));
+      } else {
+        const delta = Math.abs(dx) >= Math.abs(dy) ? dx : dy;
+        setBox(clampBox({ ...d.startBox, size: d.startBox.size + delta }));
+      }
+    },
+    [clampBox]
+  );
+
+  const onPointerUp = useCallback(() => {
+    dragState.current = null;
+    window.removeEventListener("pointermove", onPointerMove);
+    window.removeEventListener("pointerup", onPointerUp);
+  }, [onPointerMove]);
 
   const onPointerDownMove = (e) => {
     e.preventDefault();
@@ -160,33 +185,12 @@ function CropModal({ src, onCancel, onApply }) {
     window.addEventListener("pointerup", onPointerUp);
   };
 
-  const onPointerMove = (e) => {
-    const d = dragState.current;
-    if (!d) return;
-
-    const dx = e.clientX - d.startX;
-    const dy = e.clientY - d.startY;
-
-    if (d.mode === "move") {
-      setBox(clampBox({ ...d.startBox, x: d.startBox.x + dx, y: d.startBox.y + dy }));
-    } else {
-      const delta = Math.max(dx, dy);
-      setBox(clampBox({ ...d.startBox, size: d.startBox.size + delta }));
-    }
-  };
-
-  const onPointerUp = () => {
-    dragState.current = null;
-    window.removeEventListener("pointermove", onPointerMove);
-    window.removeEventListener("pointerup", onPointerUp);
-  };
-
   useEffect(() => {
     return () => {
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("pointerup", onPointerUp);
     };
-  }, []);
+  }, [onPointerMove, onPointerUp]);
 
   const handleApply = () => {
     const img = imgRef.current;
@@ -197,7 +201,7 @@ function CropModal({ src, onCancel, onApply }) {
 
     const sx = box.x * scaleX;
     const sy = box.y * scaleY;
-    const sSize = box.size * Math.max(scaleX, scaleY);
+    const sSize = box.size * ((scaleX + scaleY) / 2);
 
     const outSize = 512; // fixed output resolution for the cropped square
     const canvas = document.createElement("canvas");
@@ -205,11 +209,15 @@ function CropModal({ src, onCancel, onApply }) {
     canvas.height = outSize;
 
     const ctx = canvas.getContext("2d");
-    ctx.drawImage(exportImg, sx, sy, sSize, sSize, 0, 0, outSize, outSize);
-
-    canvas.toBlob((blob) => {
-      if (blob) onApply(blob);
-    }, "image/png");
+    try {
+      ctx.drawImage(img, sx, sy, sSize, sSize, 0, 0, outSize, outSize);
+      canvas.toBlob((blob) => {
+        if (blob) onApply(blob);
+      }, "image/png");
+    } catch (err) {
+      console.error("Crop failed:", err);
+      alert("Unable to crop this image. Please re-upload the photo and try again.");
+    }
   };
 
   return (
@@ -235,7 +243,7 @@ function CropModal({ src, onCancel, onApply }) {
           {ready && (
             <div
               onPointerDown={onPointerDownMove}
-              className="absolute cursor-move border-2 border-purple-500 bg-purple-500/10"
+              className="absolute cursor-move touch-none border-2 border-purple-500 bg-purple-500/10"
               style={{
                 left: box.x,
                 top: box.y,
@@ -245,11 +253,25 @@ function CropModal({ src, onCancel, onApply }) {
             >
               <div
                 onPointerDown={onPointerDownResize}
-                className="absolute -bottom-1.5 -right-1.5 h-4 w-4 cursor-se-resize rounded-full border-2 border-white bg-purple-500"
+                className="absolute -bottom-2 -right-2 h-5 w-5 cursor-se-resize touch-none rounded-full border-2 border-white bg-purple-500 shadow"
               />
             </div>
           )}
         </div>
+
+        {ready && (
+          <div className="mt-3 flex items-center gap-2">
+            <span className="text-[11px] font-medium text-gray-500">Size</span>
+            <input
+              type="range"
+              min={30}
+              max={Math.max(30, Math.min(stageSize.w, stageSize.h))}
+              value={box.size}
+              onChange={(e) => setBox(clampBox({ ...box, size: Number(e.target.value) }))}
+              className="flex-1 accent-purple-600"
+            />
+          </div>
+        )}
 
         <p className="mt-2 text-center text-[11px] text-gray-400">
           Drag to move · drag the corner dot to resize
