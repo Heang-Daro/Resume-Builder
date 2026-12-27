@@ -16,6 +16,7 @@ import {
   Loader2,
   Eye,
   EditIcon,
+  Upload,
 } from "lucide-react";
 import { Resume } from "../util/resume";
 import ProfileSection from "../components/sections/ProfileSection";
@@ -49,6 +50,7 @@ export default function ResumeEditor() {
   const [resume, setResume] = useState(null);
   const [active, setActive] = useState("profile");
   const [saving, setSaving] = useState(false);
+  const [importing, setImporting] = useState(false);
   const [loading, setLoading] = useState(true);
   const [dirty, setDirty] = useState(false);
   const [profileFile, setProfileFile] = useState(null);
@@ -99,6 +101,68 @@ export default function ResumeEditor() {
         setSaving(false);
     }
 };
+
+  const handleImportCv = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+
+    setImporting(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const data = await Resume.ImportCv(formData);
+      const imported = data?.parsedResume;
+      if (!imported || typeof imported !== "object") return;
+
+      setResume((prev) => ({
+        ...prev,
+        profileInfo: {
+          ...(prev?.profileInfo || {}),
+          ...(imported.profileInfo || {}),
+          profilePreviewUrl:
+            prev?.profileInfo?.profilePreviewUrl ||
+            imported?.profileInfo?.profilePreviewUrl ||
+            "",
+        },
+        contactInfor: {
+          ...(prev?.contactInfor || {}),
+          ...(imported.contactInfor || {}),
+        },
+        workExsperiences:
+          Array.isArray(imported.workExsperiences) && imported.workExsperiences.length
+            ? imported.workExsperiences
+            : prev?.workExsperiences,
+        education:
+          Array.isArray(imported.education) && imported.education.length
+            ? imported.education
+            : prev?.education,
+        skills:
+          Array.isArray(imported.skills) && imported.skills.length
+            ? imported.skills
+            : prev?.skills,
+        projects:
+          Array.isArray(imported.projects) && imported.projects.length
+            ? imported.projects
+            : prev?.projects,
+        certifications:
+          Array.isArray(imported.certifications) && imported.certifications.length
+            ? imported.certifications
+            : prev?.certifications,
+        languages:
+          Array.isArray(imported.languages) && imported.languages.length
+            ? imported.languages
+            : prev?.languages,
+        interests:
+          Array.isArray(imported.interests) && imported.interests.length
+            ? imported.interests
+            : prev?.interests,
+      }));
+      setDirty(true);
+    } finally {
+      setImporting(false);
+    }
+  };
   // ── Active section component ───────────────────────────────────────────────
   const renderSection = () => {
     if (!resume) return null;
@@ -158,6 +222,26 @@ export default function ResumeEditor() {
               {dirty ? "● Unsaved changes" : "All changes saved"}
             </p>
           </div>
+
+          <label className="cursor-pointer rounded-xl border border-purple-200 bg-purple-50 text-purple-700 text-xs font-semibold hover:bg-purple-100 transition-colors shrink-0">
+            <span className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5">
+              {importing ? (
+                <Loader2 size={14} className="animate-spin" />
+              ) : (
+                <Upload size={14} />
+              )}
+              <span className="hidden sm:inline">
+                {importing ? "Importing…" : "Import CV"}
+              </span>
+            </span>
+            <input
+              type="file"
+              accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,.md,.json"
+              disabled={importing}
+              onChange={handleImportCv}
+              className="hidden"
+            />
+          </label>
 
           <button
             className="  rounded-xl border border-gray-200 text-gray-600 text-xs font-medium hover:bg-gray-50 transition-colors shrink-0"

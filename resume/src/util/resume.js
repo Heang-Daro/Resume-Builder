@@ -104,5 +104,25 @@ export const Resume = {
             console.log(error);
             return null;
         }
+    },
+
+    ImportCv: async (formData) => {
+        const promise = axiosInstance.post(API_PATHS.RESUME.IMPORT_CV, formData, {
+            timeout: 45000,
+        });
+
+        toast.promise(promise, {
+            loading: "Analyzing CV...",
+            success: "CV imported! Review and click Save.",
+            error: (err) => err?.response?.data?.message || "Failed to import CV",
+        });
+
+        try {
+            const response = await promise;
+            return response.data;
+        } catch (error) {
+            console.log(error);
+            return null;
+        }
     }
 };

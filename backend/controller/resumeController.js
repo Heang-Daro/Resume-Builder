@@ -2,6 +2,7 @@ import Resume from '../model/resumeModel.js'
 import fs from 'fs'
 import path from 'path'
 import { sendActivityNotification } from '../service/chatInLoveBotService.js'
+import { parseUploadedCvBuffer } from '../service/resumeAiCoachService.js'
 
 const notifyActivity = (activity) => {
     void sendActivityNotification(activity).catch((error) => {
@@ -114,5 +115,22 @@ export const deleteResume = async (req, res) => {
     } catch (error) {
         // ✅ Fixed: was 404, should be 500 for server errors
         res.status(500).json({ message: 'Fail to delete resume', error: error.message })
+    }
+}
+
+export const importCvToDraft = async (req, res) => {
+    try {
+        if (!req.file || !req.file.buffer) {
+            return res.status(400).json({ message: 'Please upload a PDF, image, text, or JSON CV file' })
+        }
+        const parsedResume = await parseUploadedCvBuffer({
+            buffer: req.file.buffer,
+            mimeType: req.file.mimetype,
+            fileName: req.file.originalname,
+        })
+        return res.status(200).json({ parsedResume })
+    } catch (error) {
+        console.error('CV import error:', error)
+        return res.status(500).json({ message: error.message || 'Failed to import CV' })
     }
 }

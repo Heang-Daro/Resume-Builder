@@ -397,3 +397,109 @@ export const evaluateResumeTurn = async ({
     clearTimeout(timeout);
   }
 };
+
+/**
+ * Extracts structured CV fields directly from an uploaded file Buffer
+ * (PDF, Image, or Text) for the Resume Editor "Import CV" flow.
+ */
+export const parseUploadedCvBuffer = async ({ buffer, mimeType, fileName, currentDraft = {} }) => {
+  const effectiveMime = inferMimeType(mimeType, '', fileName, '');
+  let resolvedText = '';
+  let filePart = null;
+
+  if (effectiveMime.startsWith('text/') || effectiveMime === 'application/json') {
+    resolvedText = buffer.toString('utf8');
+    if (effectiveMime === 'application/json') {
+      try {
+        const json = JSON.parse(resolvedText);
+        if (json && typeof json === 'object' && (json.profileInfo || json.contactInfor || json.workExsperiences)) {
+          return json;
+        }
+      } catch {
+        // Fall through to AI extraction
+      }
+    }
+  } else if (effectiveMime !== 'application/octet-stream') {
+    filePart = {
+      inlineData: {
+        mimeType: effectiveMime,
+        data: buffer.toString('base64'),
+      },
+    };
+  }
+
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    throw new Error('GEMINI_API_KEY is not configured for CV import');
+  }
+
+  const prompt = buildCoachPrompt({
+    selectedTemplate: { id: 'classic', name: 'Classic Professional' },
+    draftResume: currentDraft,
+    chatHistory: [],
+    userText: resolvedText || 'Extract all CV information from the attached file into updatedDraft.',
+    senderName: 'User',
+    targetLangCode: 'en',
+    hasAttachment: Boolean(filePart),
+    mimeType: effectiveMime,
+  });
+
+  const parts = [{ text: prompt }];
+  if (filePart) {
+    parts.push(filePart);
+  }
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 35_000);
+  const candidateModels = [...new Set([DEFAULT_GEMINI_MODEL, 'gemini-3.5-flash'])];
+
+  try {
+    let rawText = null;
+    let lastError = null;
+
+    for (let idx = 0; idx < candidateModels.length; idx += 1) {
+      const modelName = candidateModels[idx];
+      if (idx > 0) {
+        await new Promise((r) => setTimeout(r, 800));
+      }
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const response = await fetch(url, {
+        method: 'POST',
+        signal: controller.signal,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ role: 'user', parts }],
+          generationConfig: {
+            temperature: 0.2,
+            responseMimeType: 'application/json',
+          },
+        }),
+      });
+
+      if (!response.ok) {
+        const errText = await response.text().catch(() => '');
+        lastError = new Error(`Gemini API failed (${response.status}): ${errText.slice(0, 200)}`);
+        if ([404, 429, 500, 503].includes(response.status)) {
+          continue;
+        }
+        throw lastError;
+      }
+
+      const payload = await response.json();
+      rawText = payload?.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (rawText) break;
+      lastError = new Error('Empty Gemini response');
+    }
+
+    if (!rawText) {
+      throw lastError || new Error('Failed to parse CV');
+    }
+
+    const parsed = JSON.parse(stripJsonFences(rawText));
+    return parsed?.updatedDraft && typeof parsed.updatedDraft === 'object'
+      ? parsed.updatedDraft
+      : {};
+  } finally {
+    clearTimeout(timeout);
+  }
+};

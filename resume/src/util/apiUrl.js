@@ -24,5 +24,6 @@ export const API_PATHS = {
     UPDATE_BY_ID: (id) => `/api/resumes/${id}`,
     DELETE_BY_ID: (id) => `/api/resumes/${id}`,
     UPLOAD_IMAGE_BY_ID: (id) => `/api/resumes/${id}/upload-image`,
+    IMPORT_CV: "/api/resumes/import-cv",
   },
 };
