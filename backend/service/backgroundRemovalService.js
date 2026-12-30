@@ -8,8 +8,11 @@ const __dirname = path.dirname(__filename);
 const PUBLIC_INDEX = path.resolve(__dirname, '../public/index.html');
 const REMOVE_BG_ENDPOINT = 'https://api.remove.bg/v1.0/removebg';
 
+const isLocalBgRemovalEnabled = () =>
+  process.env.ENABLE_LOCAL_BG_REMOVAL === 'true' && fs.existsSync(PUBLIC_INDEX);
+
 export const isBackgroundRemovalConfigured = () =>
-  Boolean(process.env.REMOVE_BG_API_KEY?.trim()) || fs.existsSync(PUBLIC_INDEX);
+  Boolean(process.env.REMOVE_BG_API_KEY?.trim()) || isLocalBgRemovalEnabled();
 
 const removeViaRemoveBgApi = async (imageUrl, apiKey) => {
   const controller = new AbortController();
@@ -109,5 +112,9 @@ export const removeImageBackgroundFromUrl = async (imageUrl) => {
     }
   }
 
-  return removeViaLocalPuppeteer(imageUrl);
+  if (isLocalBgRemovalEnabled()) {
+    return removeViaLocalPuppeteer(imageUrl);
+  }
+
+  return null;
 };

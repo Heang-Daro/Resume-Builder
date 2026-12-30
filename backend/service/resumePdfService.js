@@ -36,6 +36,8 @@ const generateFrontendReactPdfBuffer = async (resumeData, template) => {
       '--disable-setuid-sandbox',
       '--disable-dev-shm-usage',
       '--disable-gpu',
+      '--no-zygote',
+      '--renderer-process-limit=1',
     ],
   });
 
