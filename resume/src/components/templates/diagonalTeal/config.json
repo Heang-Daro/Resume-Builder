@@ -1,0 +1,12 @@
+{
+  "id": "diagonalTeal",
+  "name": "Diagonal Teal",
+  "background": { "type": "solid", "color": "#214E57" },
+  "font": { "family": "Inter", "size": 16, "weight": 700 },
+  "colors": { "primary": "#214E57", "secondary": "#D4A373", "text": "#1F2937", "muted": "#6B7280" },
+  "shapes": [{ "type": "diagonal", "position": "sidebar-top", "size": "lg", "opacity": 1 }],
+  "spacing": { "sectionGap": "20px", "cardRadius": "0px" },
+  "animation": { "type": "fade", "duration": 220 },
+  "theme": { "light": {}, "dark": {}, "auto": true },
+  "responsive": { "mobile": true, "tablet": true, "desktop": true }
+}

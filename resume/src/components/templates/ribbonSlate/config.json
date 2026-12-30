@@ -1,0 +1,12 @@
+{
+  "id": "ribbonSlate",
+  "name": "Ribbon Slate",
+  "background": { "type": "solid", "color": "#E6E7E9" },
+  "font": { "family": "Inter", "size": 16, "weight": 700 },
+  "colors": { "primary": "#4B4B4B", "secondary": "#E6E7E9", "text": "#1F2937", "muted": "#6B7280" },
+  "shapes": [{ "type": "circle", "position": "sidebar-top", "size": "lg", "opacity": 1 }],
+  "spacing": { "sectionGap": "20px", "cardRadius": "0px" },
+  "animation": { "type": "fade", "duration": 220 },
+  "theme": { "light": {}, "dark": {}, "auto": true },
+  "responsive": { "mobile": true, "tablet": true, "desktop": true }
+}

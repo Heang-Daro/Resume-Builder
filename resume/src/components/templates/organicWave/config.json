@@ -1,0 +1,12 @@
+{
+  "id": "organicWave",
+  "name": "Organic Wave",
+  "background": { "type": "solid", "color": "#FFFFFF" },
+  "font": { "family": "Georgia", "size": 16, "weight": 700 },
+  "colors": { "primary": "#4A4A48", "secondary": "#B5ABA0", "text": "#1F2937", "muted": "#6B7280" },
+  "shapes": [{ "type": "wave", "position": "top-left", "size": "lg", "opacity": 1 }],
+  "spacing": { "sectionGap": "20px", "cardRadius": "0px" },
+  "animation": { "type": "fade", "duration": 220 },
+  "theme": { "light": {}, "dark": {}, "auto": true },
+  "responsive": { "mobile": true, "tablet": true, "desktop": true }
+}
