@@ -22,7 +22,7 @@ const isEmpty = (val) => !val || (typeof val === 'string' && val.trim() === '');
 
 const SidebarBanner = ({ children, bannerColor }) => (
   <div
-    className="w-full py-1.5 px-3 text-center text-white font-bold text-xs tracking-wide mb-3 shadow-xs"
+    className="w-full py-1 px-3 text-center text-white font-bold text-xs tracking-wide mb-2 shadow-xs"
     style={{ backgroundColor: bannerColor }}
   >
     {children}
@@ -30,8 +30,8 @@ const SidebarBanner = ({ children, bannerColor }) => (
 );
 
 const MainSectionHeader = ({ icon: Icon, children, color }) => (
-  <div className="mb-3">
-    <div className="flex items-center gap-2.5 pb-1.5 border-b-2" style={{ borderColor: color }}>
+  <div className="mb-2.5">
+    <div className="flex items-center gap-2 pb-1 border-b-2" style={{ borderColor: color }}>
       <span
         className="w-6 h-6 rounded-full border-[1.5px] flex items-center justify-center shrink-0"
         style={{ borderColor: color, color }}
@@ -106,7 +106,7 @@ const SteelBlueTemplate = ({ data, fontFamily, accentColor, isThumbnail }) => {
     >
       {/* Left Steel-Blue Sidebar */}
       <aside
-        className="w-[38%] px-6 py-8 flex flex-col gap-6 text-gray-950 shrink-0"
+        className="w-[38%] px-5 py-6 flex flex-col gap-4 text-gray-950 shrink-0"
         style={{ backgroundColor: sidebarBg }}
       >
         {/* Circular Portrait */}
@@ -115,15 +115,15 @@ const SteelBlueTemplate = ({ data, fontFamily, accentColor, isThumbnail }) => {
             <img
               src={profile.profilePreviewUrl}
               alt={profile.fullName || 'Profile'}
-              className="w-36 h-36 rounded-full object-cover border-[3px] shadow-md bg-white"
+              className="w-28 h-28 rounded-full object-cover border-[3px] shadow-md bg-white"
               style={{ borderColor: bannerColor }}
             />
           ) : (
             <div
-              className="w-36 h-36 rounded-full border-[3px] bg-white/80 flex items-center justify-center shadow-inner"
+              className="w-28 h-28 rounded-full border-[3px] bg-white/80 flex items-center justify-center shadow-inner"
               style={{ borderColor: bannerColor }}
             >
-              <User size={52} style={{ color: bannerColor }} />
+              <User size={44} style={{ color: bannerColor }} />
             </div>
           )}
         </div>
@@ -132,7 +132,7 @@ const SteelBlueTemplate = ({ data, fontFamily, accentColor, isThumbnail }) => {
         {contactItems.length > 0 && (
           <section>
             <SidebarBanner bannerColor={bannerColor}>Contact Information</SidebarBanner>
-            <div className="space-y-3 mt-1">
+            <div className="space-y-2 mt-1">
               {contactItems.map(({ icon: Icon, label, value }, idx) => (
                 <div key={idx} className="flex items-start gap-3">
                   <span
@@ -189,14 +189,14 @@ const SteelBlueTemplate = ({ data, fontFamily, accentColor, isThumbnail }) => {
 
         {/* Portfolio QR Code */}
         {!isEmpty(contact.portfolio) && (
-          <section className="pt-1 flex justify-center">
-            <PortfolioQrCode url={contact.portfolio} size={70} darkBg />
+          <section className="pt-0.5 flex justify-center">
+            <PortfolioQrCode url={contact.portfolio} size={56} darkBg />
           </section>
         )}
       </aside>
 
       {/* Right White Main Content */}
-      <main className="w-[62%] px-9 py-10 bg-white text-gray-900 space-y-6">
+      <main className="w-[62%] px-8 py-7 bg-white text-gray-900 space-y-4">
         {/* Top Name */}
         <header className="pb-2">
           <h1 className="text-2xl sm:text-3xl tracking-tight text-gray-900">
