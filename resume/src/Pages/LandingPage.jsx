@@ -54,15 +54,22 @@ const LandingPage = () => {
         <div className="max-w-7xl mx-auto px-6">
           <div className="flex justify-between items-center h-16">
             {/* Logo */}
-            <div
-              className="text-xl font-extrabold bg-clip-text text-transparent select-none"
-              style={{
-                background: "var(--gradient-primary)",
-                WebkitBackgroundClip: "text",
-                color: "transparent",
-              }}
-            >
-              Resume Builder
+            <div className="flex items-center gap-2.5 select-none">
+              <img
+                src="/resume-builder-logo.jpg"
+                alt="Resume Builder"
+                className="w-9 h-9 rounded-xl object-cover shadow-xs"
+              />
+              <span
+                className="text-xl font-extrabold bg-clip-text text-transparent"
+                style={{
+                  background: "var(--gradient-primary)",
+                  WebkitBackgroundClip: "text",
+                  color: "transparent",
+                }}
+              >
+                Resume Builder
+              </span>
             </div>
 
             {/* Desktop links */}
