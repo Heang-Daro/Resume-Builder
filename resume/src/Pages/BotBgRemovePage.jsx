@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { removeBackground } from '@imgly/background-removal';
 
 const MAX_DIM = 768;
@@ -34,16 +34,19 @@ const blobToDataUrl = (blob) =>
   });
 
 export default function BotBgRemovePage() {
+  const [ready, setReady] = useState(false);
+
   useEffect(() => {
     window.__removeBg = async (inputDataUrl) => {
       const resizedBlob = await resizeDataUrl(inputDataUrl, MAX_DIM);
-      const outBlob = await removeBackground(resizedBlob, { model: 'isnet_fp16' });
+      const outBlob = await removeBackground(resizedBlob, { model: 'isnet_quint8' });
       return blobToDataUrl(outBlob);
     };
+    setReady(true);
     return () => {
       delete window.__removeBg;
     };
   }, []);
 
-  return <div data-bg-remove-ready="true">ready</div>;
+  return <div data-bg-remove-ready={ready ? 'true' : 'false'}>{ready ? 'ready' : 'loading'}</div>;
 }

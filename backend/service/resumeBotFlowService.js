@@ -41,6 +41,41 @@ const buildQuotaExhaustedMessage = (sampleText) => {
   );
 };
 
+const maybeRemoveBackgroundForPremium = async ({
+  draftResume,
+  senderId,
+  message,
+  getUserEntitlement,
+}) => {
+  const photoUrl = String(draftResume?.profileInfo?.profilePreviewUrl || '').trim();
+  if (!photoUrl || !/^https?:\/\//i.test(photoUrl) || !isBackgroundRemovalConfigured()) {
+    return draftResume;
+  }
+  let isPremium = String(message?.sender?.plan || '').toUpperCase() === 'PREMIUM';
+  try {
+    const ent = await getUserEntitlement(senderId);
+    if (ent?.plan) {
+      isPremium = ent.plan === 'PREMIUM';
+    }
+  } catch {
+    // Fallback to webhook sender.plan
+  }
+  if (!isPremium) {
+    return draftResume;
+  }
+  const cutoutDataUrl = await removeImageBackgroundFromUrl(photoUrl);
+  if (!cutoutDataUrl) {
+    return draftResume;
+  }
+  return {
+    ...draftResume,
+    profileInfo: {
+      ...(draftResume.profileInfo || {}),
+      profilePreviewUrl: cutoutDataUrl,
+    },
+  };
+};
+
 const generateAndSendResumePdf = async ({
   chatId,
   senderId,
@@ -51,6 +86,8 @@ const generateAndSendResumePdf = async ({
   sendBotMessage,
   sendBotMedia,
   consumeUserQuota,
+  getUserEntitlement,
+  message,
 }) => {
   try {
     await consumeUserQuota(senderId);
@@ -66,7 +103,10 @@ const generateAndSendResumePdf = async ({
     throw err;
   }
 
-  const pdfBuffer = await generateResumePdfBuffer(draftResume, tpl);
+  const finalDraft = getUserEntitlement
+    ? await maybeRemoveBackgroundForPremium({ draftResume, senderId, message, getUserEntitlement })
+    : draftResume;
+  const pdfBuffer = await generateResumePdfBuffer(finalDraft, tpl);
   const fullName = draftResume?.profileInfo?.fullName || draftResume?.fullName || senderName;
   const pdfName = `${sanitizeFileName(fullName)}_${tpl.id}_Resume.pdf`;
 
@@ -292,6 +332,8 @@ export const executeInteractiveResumeFlow = async ({
       sendBotMessage,
       sendBotMedia,
       consumeUserQuota,
+      getUserEntitlement,
+      message,
     });
     return;
   }
@@ -387,6 +429,8 @@ export const executeInteractiveResumeFlow = async ({
         sendBotMessage,
         sendBotMedia,
         consumeUserQuota,
+        getUserEntitlement,
+        message,
       });
       return;
     }
