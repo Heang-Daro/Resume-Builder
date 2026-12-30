@@ -225,6 +225,38 @@ export const consumeUserQuota = (userId) => {
   });
 };
 
+export const markBotRead = async (chatId) => {
+  const normalizedChatId = normaliseIdentifier(chatId);
+  if (!normalizedChatId) return null;
+  try {
+    return await requestBotApi('/api/bot-api/markRead', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ chatId: normalizedChatId }),
+    });
+  } catch {
+    return null;
+  }
+};
+
+export const sendBotTyping = async (chatId, isTyping = true) => {
+  const normalizedChatId = normaliseIdentifier(chatId);
+  if (!normalizedChatId) return null;
+  try {
+    return await requestBotApi('/api/bot-api/sendChatAction', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        chatId: normalizedChatId,
+        action: isTyping ? 'TYPING' : 'STOP_TYPING',
+        isTyping: Boolean(isTyping),
+      }),
+    });
+  } catch {
+    return null;
+  }
+};
+
 const notificationValue = (value, fallback = 'Not provided') => {
   const normalized = normaliseText(value).replace(/\s+/g, ' ');
   return (normalized || fallback).slice(0, 160);
@@ -592,6 +624,13 @@ export const processChatInLoveUpdate = async (update) => {
     return;
   }
 
+  void markBotRead(value.chatId);
+  void sendBotTyping(value.chatId, true);
+  const typingTimer = setInterval(() => {
+    void sendBotTyping(value.chatId, true);
+  }, 4_000);
+  typingTimer.unref?.();
+
   try {
     await executeInteractiveResumeFlow({
       message: value.message,
@@ -606,6 +645,9 @@ export const processChatInLoveUpdate = async (update) => {
     await markProcessed(record._id);
   } catch (error) {
     await markFailed(record, error);
+  } finally {
+    clearInterval(typingTimer);
+    void sendBotTyping(value.chatId, false);
   }
 };
 
