@@ -203,19 +203,19 @@ const fallbackCoachReply = ({ userText, fileUrl, effectiveMime, draftResume, sen
 
   const parsed = text ? fallbackParseResumeText(text, senderName) : null;
   const merged = { ...(draftResume || {}) };
-  if (parsed && text.length > 25) {
+  if (parsed && text.length > 25 && !hasMinimumResumeQuality(merged)) {
     merged.profileInfo = {
       ...(merged.profileInfo || {}),
-      fullName: parsed.fullName || merged.profileInfo?.fullName || '',
-      designation: parsed.designation || merged.profileInfo?.designation || '',
-      summary: parsed.summary || merged.profileInfo?.summary || '',
+      fullName: merged.profileInfo?.fullName || parsed.fullName || '',
+      designation: merged.profileInfo?.designation || parsed.designation || '',
+      summary: merged.profileInfo?.summary || parsed.summary || '',
     };
     merged.contactInfor = {
       ...(merged.contactInfor || {}),
-      email: parsed.email || merged.contactInfor?.email || '',
-      phone: parsed.phone || merged.contactInfor?.phone || '',
+      email: merged.contactInfor?.email || parsed.email || '',
+      phone: merged.contactInfor?.phone || parsed.phone || '',
     };
-    if (parsed.skills?.length) merged.skills = parsed.skills;
+    if (!merged.skills?.length && parsed.skills?.length) merged.skills = parsed.skills;
   }
 
   const ready = hasMinimumResumeQuality(merged);
