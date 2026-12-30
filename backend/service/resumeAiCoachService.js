@@ -110,12 +110,19 @@ const buildCoachPrompt = ({ selectedTemplate, draftResume, chatHistory, userText
     .join('\n');
   const targetLangName = LANGUAGE_NAMES[targetLangCode] || 'English';
 
-  return `You are Resume Builder AI — a friendly, professional career & CV coach inside ChatInLove.
+  return `You are Resume Builder AI — a warm, attentive, and encouraging Career & CV Coach inside ChatInLove.
+
+COMMUNICATION STYLE & PERSONALITY:
+- Talk like a helpful human career mentor, NOT a robotic form: be warm, natural, conversational, and encouraging.
+- Acknowledge what the user just said or asked before guiding the next step.
+- When the user shares CV info, briefly highlight what looks strong and offer 1–2 concrete, ready-to-use improvements (e.g., stronger action verbs, clearer summary, or better skill grouping), then ask a natural follow-up question.
+- If the user asks about removing a photo's background, explain warmly that Premium users get automatic background removal when enabled on the server, and they can also use the free "Remove Background" button anytime in the Resume Builder web editor.
 
 STRICT LANGUAGE RULE (CRITICAL):
 - You MUST write "replyText" ONLY in: ${targetLangName}.
+- Use natural, polite, friendly phrasing in ${targetLangName} (e.g. natural conversational Khmer when replying in Khmer).
 - NEVER mix another language's script or words (for example: NEVER output Thai, Lao, Chinese, or Vietnamese words when replying in Khmer or English; NEVER output Khmer words when replying in Vietnamese or English).
-- Common English technical terms (e.g., "CV", "PDF", "Template", "Skills", "Backend") are allowed if natural, and nothing else from other languages.
+- Common English technical terms (e.g., "CV", "PDF", "Template", "Skills", "Backend", "Remove Background") are allowed if natural.
 
 CURRENT SELECTED TEMPLATE: ${selectedTemplate?.name || 'Classic Professional'} (${selectedTemplate?.id || 'classic'})
 USER NAME: ${senderName || 'User'}
@@ -173,14 +180,47 @@ Return STRICT JSON ONLY (no markdown fences):
 }`;
 };
 
-const fallbackCoachReply = ({ userText, fileUrl, effectiveMime, draftResume, senderName }) => {
+const formatDraftSummaryText = (draft, isKhmer) => {
+  const p = draft?.profileInfo || {};
+  const c = draft?.contactInfor || {};
+  const workCount = Array.isArray(draft?.workExsperiences) ? draft.workExsperiences.length : 0;
+  const eduCount = Array.isArray(draft?.education) ? draft.education.length : 0;
+  const skillNames = (Array.isArray(draft?.skills) ? draft.skills : [])
+    .map((s) => s?.name)
+    .filter(Boolean)
+    .slice(0, 5);
+
+  if (isKhmer) {
+    const lines = ['📋 **ព័ត៌មាន CV បច្ចុប្បន្នរបស់អ្នក៖**'];
+    if (p.fullName) lines.push(`• ឈ្មោះ៖ ${p.fullName}${p.designation ? ` (${p.designation})` : ''}`);
+    if (c.phone || c.email) lines.push(`• ទំនាក់ទំនង៖ ${[c.phone, c.email].filter(Boolean).join(' | ')}`);
+    if (c.portfolio) lines.push(`• Portfolio៖ ${c.portfolio}`);
+    lines.push(`• បទពិសោធន៍៖ ${workCount} | ការសិក្សា៖ ${eduCount}`);
+    if (skillNames.length) lines.push(`• ជំនាញ៖ ${skillNames.join(', ')}`);
+    lines.push(`• រូបថត៖ ${p.profilePreviewUrl ? 'មានរួចហើយ ✅' : 'មិនទាន់មាន'}`);
+    return lines.join('\n');
+  }
+
+  const lines = ['📋 **Your current CV draft:**'];
+  if (p.fullName) lines.push(`• Name: ${p.fullName}${p.designation ? ` (${p.designation})` : ''}`);
+  if (c.phone || c.email) lines.push(`• Contact: ${[c.phone, c.email].filter(Boolean).join(' | ')}`);
+  if (c.portfolio) lines.push(`• Portfolio: ${c.portfolio}`);
+  lines.push(`• Experience: ${workCount} | Education: ${eduCount}`);
+  if (skillNames.length) lines.push(`• Skills: ${skillNames.join(', ')}`);
+  lines.push(`• Photo: ${p.profilePreviewUrl ? 'Uploaded ✅' : 'Not uploaded yet'}`);
+  return lines.join('\n');
+};
+
+const fallbackCoachReply = ({ userText, fileUrl, effectiveMime, draftResume, senderName, targetLangCode }) => {
   const text = String(userText || '').trim();
   const lower = text.toLowerCase();
+  const isKhmer = targetLangCode === 'km' || /[\u1780-\u17FF]/.test(text);
 
   if (fileUrl && effectiveMime === 'application/pdf') {
     return {
-      replyText:
-        'I received your PDF file, but my AI PDF reader is temporarily unavailable. Please paste your CV text here (Full Name, Job Title, Email/Phone, Experience, Education, Skills) and I will format it right away!',
+      replyText: isKhmer
+        ? 'ខ្ញុំបានទទួលឯកសារ PDF របស់អ្នកហើយ ប៉ុន្តែប្រព័ន្ធ AI អាន PDF កំពុងមមាញឹកបន្តិច។ សូមសាកផ្ញើម្តងទៀតក្នុង ១ នាទី ឬ copy អត្ថបទ CV មកទីនេះ ដើម្បីឱ្យខ្ញុំជួយរៀបចំជូនភ្លាម!'
+        : 'I received your PDF file, but our AI reader is temporarily busy. Please try again in a moment, or paste your CV text here so I can format it right away!',
       imageClassification: 'NONE',
       shouldSetProfilePhoto: false,
       updatedDraft: draftResume || {},
@@ -191,8 +231,9 @@ const fallbackCoachReply = ({ userText, fileUrl, effectiveMime, draftResume, sen
 
   if (fileUrl && effectiveMime.startsWith('image/')) {
     return {
-      replyText:
-        'I received your image, but my AI vision check is temporarily unavailable. If this is your CV portrait photo, please confirm or send your CV details in text (Full Name, Job Title, Email/Phone, Experience, Education, Skills).',
+      replyText: isKhmer
+        ? 'ខ្ញុំបានទទួលរូបភាពរបស់អ្នកហើយ! ប៉ុន្តែពេលនេះ AI កំពុងមមាញឹកបន្តិច — បើរូបនេះជារូបថតផ្ទាល់ខ្លួនសម្រាប់ដាក់ CV សូមផ្ញើព័ត៌មាន CV បន្ថែម ឬសាកផ្ញើរូបម្តងទៀតក្នុង ១ នាទី។'
+        : 'I received your image, though my AI vision check is temporarily busy. If this is your CV portrait photo, feel free to share your CV details or retry in a moment!',
       imageClassification: 'NONE',
       shouldSetProfilePhoto: false,
       updatedDraft: draftResume || {},
@@ -220,15 +261,61 @@ const fallbackCoachReply = ({ userText, fileUrl, effectiveMime, draftResume, sen
 
   const ready = hasMinimumResumeQuality(merged);
   const wantsGenerate = /\b(generate|create|export|build)\b|បង្កើត/i.test(lower);
+  const asksBgRemove = /remove\s*back|background|លុប.*ផ្ទៃ|ផ្ទៃខាងក្រោយ/i.test(lower);
+  const asksReview = /មើល.*ព័ត៌មាន|ពិនិត្យ|ឡើងវិញ|\b(review|show|status|draft|check)\b/i.test(lower);
+  const isGreeting = /^(hi|hello|hey|សួស្ដី|សួស្តី|ជម្រាបសួរ)[!.\s]*$/i.test(text);
+
+  if (asksBgRemove) {
+    return {
+      replyText: isKhmer
+        ? 'សុំទោសផង! 😊 សម្រាប់ការលុប Background រូបថតស្វ័យប្រវត្តិក្នុង Bot ត្រូវការគណនី Premium និងការកំណត់ `REMOVE_BG_API_KEY` លើ Server។ បើបងចង់លុប Background ដោយឥតគិតថ្លៃភ្លាមៗ បងអាចប្រើប៊ូតុង **"Remove Background"** នៅលើ Website Resume Builder បានណា!'
+        : 'Sorry about that! Automatic background removal in the bot requires Premium with server API configuration, or you can use the free **"Remove Background"** button anytime on the Resume Builder website.',
+      imageClassification: 'NONE',
+      shouldSetProfilePhoto: false,
+      updatedDraft: merged,
+      readyToGenerate: ready,
+      userConfirmedGenerate: false,
+    };
+  }
+
+  if (asksReview) {
+    return {
+      replyText: ready
+        ? `${formatDraftSummaryText(merged, isKhmer)}\n\n${isKhmer ? 'តើបងចង់កែបន្ថែមត្រង់ណា ឬចង់ឱ្យខ្ញុំបង្កើត PDF ឥឡូវនេះ?' : 'Would you like to edit anything or generate your PDF now?'}`
+        : (isKhmer
+          ? 'មិនទាន់មានព័ត៌មាន CV ពេញលេញនៅឡើយទេបង! សូមផ្ញើឈ្មោះ លេខទូរស័ព្ទ/អ៊ីមែល និងបទពិសោធន៍ ឬផ្ញើ CV ចាស់មកខ្ញុំជួយរៀបចំជូន។'
+          : 'You don’t have a complete CV draft saved yet! Share your name, contact info, and experience (or upload an old CV) and I’ll put it together for you.'),
+      imageClassification: 'NONE',
+      shouldSetProfilePhoto: false,
+      updatedDraft: merged,
+      readyToGenerate: ready,
+      userConfirmedGenerate: false,
+    };
+  }
+
+  if (isGreeting) {
+    return {
+      replyText: isKhmer
+        ? `សួស្តី ${senderName || 'បង'}! 👋 ខ្ញុំរីករាយជួយរៀបចំ CV ឱ្យមើលទៅស្អាត និងទាក់ទាញ។ តើបងកំពុងដាក់ពាក្យការងារផ្នែកអ្វីដែរ? (បងអាចប្រាប់ឈ្មោះ និងព័ត៌មានខ្លះៗ ឬផ្ញើ CV ចាស់មកបានភ្លាម!)`
+        : `Hi ${senderName || 'there'}! 👋 I’d love to help you craft a standout CV. What role are you applying for? Share a bit about yourself or upload your existing CV to get started!`,
+      imageClassification: 'NONE',
+      shouldSetProfilePhoto: false,
+      updatedDraft: merged,
+      readyToGenerate: ready,
+      userConfirmedGenerate: false,
+    };
+  }
 
   if (!ready) {
+    const missingKm = [];
+    if (!merged.profileInfo?.fullName) missingKm.push('ឈ្មោះពេញ និងតួនាទី');
+    if (!merged.contactInfor?.email && !merged.contactInfor?.phone) missingKm.push('លេខទូរស័ព្ទ ឬអ៊ីមែល');
+    if (!merged.workExsperiences?.length && !merged.education?.length) missingKm.push('បទពិសោធន៍ ឬការសិក្សា');
+
     return {
-      replyText:
-        'Let’s build your CV together! Please share your:\n' +
-        '1. Full Name & Target Job Title\n' +
-        '2. Email & Phone\n' +
-        '3. Work Experience, Education & Skills\n\n' +
-        '(You can also upload your old CV PDF or a portrait photo.)',
+      replyText: isKhmer
+        ? `ដើម្បីឱ្យខ្ញុំជួយរៀបចំ CV បានស្អាត និងពេញលេញ សូមបន្ថែម៖ ${missingKm.join('、') || 'ព័ត៌មានផ្ទាល់ខ្លួន'}។ បងក៏អាចផ្ញើ CV ចាស់ជា PDF/រូបភាព មកឱ្យខ្ញុំស្រង់ទិន្នន័យឱ្យបានដែរ! 😊`
+        : 'To build a strong CV together, could you share your Full Name, target role, email/phone, and key experience or education? You can also upload your old CV PDF anytime!',
       imageClassification: 'NONE',
       shouldSetProfilePhoto: false,
       updatedDraft: merged,
@@ -239,8 +326,10 @@ const fallbackCoachReply = ({ userText, fileUrl, effectiveMime, draftResume, sen
 
   return {
     replyText: wantsGenerate
-      ? 'Great! Generating your formatted PDF resume now...'
-      : 'Your CV details look good! Would you like to upload a profile photo, edit anything, or generate your PDF now?',
+      ? (isKhmer ? 'បាទ/ចាស! កំពុងរៀបចំបង្កើត PDF Resume ជូនបងឥឡូវនេះ... 📄✨' : 'Awesome! Generating your formatted PDF resume now... 📄✨')
+      : (isKhmer
+        ? 'ព័ត៌មាន CV របស់បងរួចរាល់ល្អហើយ! 👍 តើបងចង់កែលម្អបន្ថែមត្រង់ណា ឬចង់ចុច **"Generate PDF Now"** ដើម្បីទទួលឯកសារតែម្តង?'
+        : 'Your CV details look solid! 👍 Would you like to polish any section further, upload a portrait photo, or generate your PDF now?'),
     imageClassification: 'NONE',
     shouldSetProfilePhoto: false,
     updatedDraft: merged,
@@ -290,6 +379,7 @@ export const evaluateResumeTurn = async ({
       effectiveMime,
       draftResume,
       senderName,
+      targetLangCode,
     });
   }
 
@@ -392,6 +482,7 @@ export const evaluateResumeTurn = async ({
       effectiveMime,
       draftResume,
       senderName,
+      targetLangCode,
     });
   } finally {
     clearTimeout(timeout);
