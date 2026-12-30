@@ -271,34 +271,6 @@ const SteelBlueTemplate = ({ data, fontFamily, accentColor, isThumbnail }) => {
           </section>
         )}
 
-        {/* Skills Progress Bars */}
-        {skills.length > 0 && (
-          <section>
-            <MainSectionHeader icon={Monitor} color={bannerColor}>
-              Skills &amp; Proficiency
-            </MainSectionHeader>
-            <div className="space-y-2.5 pl-1">
-              {skills.slice(0, 6).map((skill, idx) => {
-                const pct = Math.max(15, Math.min(100, Number(skill.progress) || 75));
-                return (
-                  <div key={idx} className="flex items-center justify-between gap-4 text-xs">
-                    <span className="font-bold text-gray-900 flex items-center gap-2 min-w-0">
-                      <span className="w-1.5 h-1.5 rounded-full bg-gray-900 shrink-0" />
-                      <span className="truncate">{skill.name}</span>
-                    </span>
-                    <div className="w-36 h-1.5 bg-gray-200 rounded-full overflow-hidden shrink-0">
-                      <div
-                        className="h-full rounded-full"
-                        style={{ width: `${pct}%`, backgroundColor: bannerColor }}
-                      />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </section>
-        )}
-
         {/* Languages (Star Rating) */}
         {languages.length > 0 && (
           <section>
