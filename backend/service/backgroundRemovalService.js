@@ -8,11 +8,11 @@ const __dirname = path.dirname(__filename);
 const PUBLIC_INDEX = path.resolve(__dirname, '../public/index.html');
 const REMOVE_BG_ENDPOINT = 'https://api.remove.bg/v1.0/removebg';
 
-const isLocalBgRemovalEnabled = () =>
+const isLocalAiBgRemovalEnabled = () =>
   process.env.ENABLE_LOCAL_BG_REMOVAL === 'true' && fs.existsSync(PUBLIC_INDEX);
 
 export const isBackgroundRemovalConfigured = () =>
-  Boolean(process.env.REMOVE_BG_API_KEY?.trim()) || isLocalBgRemovalEnabled();
+  Boolean(process.env.REMOVE_BG_API_KEY?.trim()) || fs.existsSync(PUBLIC_INDEX);
 
 const removeViaRemoveBgApi = async (imageUrl, apiKey) => {
   const controller = new AbortController();
@@ -60,7 +60,7 @@ const fetchImageAsDataUrl = async (imageUrl) => {
   }
 };
 
-const removeViaLocalPuppeteer = async (imageUrl) => {
+const removeViaLocalPuppeteer = async (imageUrl, mode = 'studio') => {
   if (!fs.existsSync(PUBLIC_INDEX)) {
     return null;
   }
@@ -74,7 +74,14 @@ const removeViaLocalPuppeteer = async (imageUrl) => {
   const targetUrl = `http://127.0.0.1:${port}/bot-bg-remove`;
   const browser = await puppeteer.launch({
     headless: true,
-    args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage', '--disable-gpu'],
+    args: [
+      '--no-sandbox',
+      '--disable-setuid-sandbox',
+      '--disable-dev-shm-usage',
+      '--disable-gpu',
+      '--no-zygote',
+      '--renderer-process-limit=1',
+    ],
   });
 
   try {
@@ -82,12 +89,13 @@ const removeViaLocalPuppeteer = async (imageUrl) => {
     await page.goto(targetUrl, { waitUntil: 'networkidle0', timeout: 25_000 });
     await page.waitForSelector('[data-bg-remove-ready="true"]', { timeout: 10_000 });
     const outDataUrl = await page.evaluate(
-      (dataUrl) => window.__removeBg(dataUrl),
+      (dataUrl, bgMode) => window.__removeBg(dataUrl, bgMode),
       inputDataUrl,
+      mode,
     );
     return typeof outDataUrl === 'string' && outDataUrl.startsWith('data:image/') ? outDataUrl : null;
   } catch (err) {
-    console.warn('[RemoveBG] Local Puppeteer background removal failed:', err.message);
+    console.warn(`[RemoveBG] Local Puppeteer (${mode}) background removal failed:`, err.message);
     return null;
   } finally {
     await browser.close();
@@ -96,8 +104,10 @@ const removeViaLocalPuppeteer = async (imageUrl) => {
 
 /**
  * Strips the background from a portrait photo URL and returns a PNG data URL.
- * Uses remove.bg if `REMOVE_BG_API_KEY` is set, otherwise runs the free
- * `@imgly/background-removal` model locally via Puppeteer.
+ * Priority:
+ * 1. remove.bg API if `REMOVE_BG_API_KEY` is configured
+ * 2. Local AI WASM (`mode='ai'`) if `ENABLE_LOCAL_BG_REMOVAL=true`
+ * 3. Lightweight Smart Studio Cutout (`mode='studio'`) — safe for 512MB Render
  */
 export const removeImageBackgroundFromUrl = async (imageUrl) => {
   if (!imageUrl) {
@@ -112,9 +122,6 @@ export const removeImageBackgroundFromUrl = async (imageUrl) => {
     }
   }
 
-  if (isLocalBgRemovalEnabled()) {
-    return removeViaLocalPuppeteer(imageUrl);
-  }
-
-  return null;
+  const mode = isLocalAiBgRemovalEnabled() ? 'ai' : 'studio';
+  return removeViaLocalPuppeteer(imageUrl, mode);
 };
