@@ -139,6 +139,7 @@ export const exportResumeDOCX = async (data, filename = "resume") => {
     contact.email,
     contact.phone,
     contact.location,
+    contact.portfolio,
     contact.website,
     contact.linkedin,
     contact.github,
@@ -197,8 +198,8 @@ export const exportResumeDOCX = async (data, filename = "resume") => {
       if (!isEmpty(job.description)) {
         // split multi-line descriptions into separate paragraphs/bullets
         job.description
-          .split("\n")
-          .map((line) => line.trim())
+          .split(/\r?\n/)
+          .map((line) => line.trim().replace(/^[•\-*]\s*/, ""))
           .filter(Boolean)
           .forEach((line) => {
             children.push(new Paragraph({ text: line, bullet: { level: 0 } }));
@@ -274,13 +275,17 @@ export const exportResumeDOCX = async (data, filename = "resume") => {
   }
 
   // ── Certifications ──
-  if (certifications.length > 0) {
-    children.push(new Paragraph({ text: "Certifications", heading: HeadingLevel.HEADING_2 }));
+  const validCerts = certifications
+    .map((c) =>
+      [c.title, c.issuer ? `(${c.issuer})` : null, c.year ? `– ${c.year}` : null]
+        .filter((part) => !isEmpty(part))
+        .join(" ")
+    )
+    .filter((label) => !isEmpty(label));
 
-    certifications.forEach((c) => {
-      const label = [c.title, c.issuer ? `(${c.issuer})` : null, c.year ? `– ${c.year}` : null]
-        .filter(Boolean)
-        .join(" ");
+  if (validCerts.length > 0) {
+    children.push(new Paragraph({ text: "Certifications", heading: HeadingLevel.HEADING_2 }));
+    validCerts.forEach((label) => {
       children.push(new Paragraph({ text: label, bullet: { level: 0 } }));
     });
   }
@@ -328,7 +333,16 @@ export const exportResumeDOCX = async (data, filename = "resume") => {
   }
 
   const doc = new Document({
-    sections: [{ children }],
+    sections: [
+      {
+        properties: {
+          page: {
+            margin: { top: 600, right: 680, bottom: 600, left: 680 },
+          },
+        },
+        children,
+      },
+    ],
   });
 
   const docBlob = await Packer.toBlob(doc);

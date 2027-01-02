@@ -13,20 +13,20 @@ const cleanText = (val) => String(val || '').trim();
 const makeSectionHeading = (title, accentHex = '1E3A5F') =>
   new Paragraph({
     heading: HeadingLevel.HEADING_2,
-    spacing: { before: 240, after: 100 },
+    spacing: { before: 140, after: 60 },
     border: {
       bottom: {
         color: accentHex.replace('#', ''),
-        space: 4,
+        space: 3,
         style: BorderStyle.SINGLE,
-        size: 8,
+        size: 6,
       },
     },
     children: [
       new TextRun({
         text: title.toUpperCase(),
         bold: true,
-        size: 22,
+        size: 20,
         color: accentHex.replace('#', ''),
       }),
     ],
@@ -35,8 +35,8 @@ const makeSectionHeading = (title, accentHex = '1E3A5F') =>
 const makeBullet = (text) =>
   new Paragraph({
     bullet: { level: 0 },
-    spacing: { after: 60 },
-    children: [new TextRun({ text: cleanText(text), size: 20, color: '374151' })],
+    spacing: { after: 35 },
+    children: [new TextRun({ text: cleanText(text).replace(/^[•\-*]\s*/, ''), size: 19, color: '374151' })],
   });
 
 /**
@@ -46,13 +46,19 @@ export const generateResumeDocxBuffer = async (draft = {}, template = {}) => {
   const accent = String(template?.primaryHex || '#1E3A5F').replace('#', '');
   const p = draft?.profileInfo || {};
   const c = draft?.contactInfor || {};
-  const work = Array.isArray(draft?.workExsperiences) ? draft.workExsperiences : [];
-  const edu = Array.isArray(draft?.education) ? draft.education : [];
-  const skills = Array.isArray(draft?.skills) ? draft.skills : [];
-  const projects = Array.isArray(draft?.projects) ? draft.projects : [];
-  const certs = Array.isArray(draft?.certifications) ? draft.certifications : [];
-  const languages = Array.isArray(draft?.languages) ? draft.languages : [];
-  const interests = Array.isArray(draft?.interests) ? draft.interests : [];
+  const work = (Array.isArray(draft?.workExsperiences) ? draft.workExsperiences : []).filter(
+    (w) => cleanText(w?.role) || cleanText(w?.company) || cleanText(w?.description),
+  );
+  const edu = (Array.isArray(draft?.education) ? draft.education : []).filter(
+    (e) => cleanText(e?.school) || cleanText(e?.degree) || cleanText(e?.description || e?.desctiption) || cleanText(e?.startDate),
+  );
+  const skills = (Array.isArray(draft?.skills) ? draft.skills : []).filter((s) => cleanText(s?.name));
+  const projects = (Array.isArray(draft?.projects) ? draft.projects : []).filter((proj) => cleanText(proj?.title));
+  const certs = (Array.isArray(draft?.certifications) ? draft.certifications : []).filter(
+    (cert) => cleanText(cert?.title) || cleanText(cert?.issuer) || cleanText(cert?.year),
+  );
+  const languages = (Array.isArray(draft?.languages) ? draft.languages : []).filter((l) => cleanText(l?.name));
+  const interests = (Array.isArray(draft?.interests) ? draft.interests : []).filter(cleanText);
 
   const children = [];
 
@@ -254,7 +260,7 @@ export const generateResumeDocxBuffer = async (draft = {}, template = {}) => {
       {
         properties: {
           page: {
-            margin: { top: 720, right: 720, bottom: 720, left: 720 },
+            margin: { top: 520, right: 560, bottom: 520, left: 560 },
           },
         },
         children,
