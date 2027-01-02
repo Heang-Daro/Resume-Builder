@@ -178,12 +178,12 @@ export const executeInteractiveResumeFlow = async ({
     const quotaBanner =
       plan === 'PREMIUM'
         ? '⭐ Plan: PREMIUM (Unlimited CV generations & all templates unlocked)'
-        : `🆓 Plan: FREE (${entitlement ? `${entitlement.remainingThisMonth}/${entitlement.monthlyLimit}` : '3/3'} free CVs left this month — chatting with AI is always free!)`;
+        : `🆓 Plan: FREE (${entitlement ? `${entitlement.remainingThisMonth}/${entitlement.monthlyLimit}` : '3/3'} free CVs left this month — chatting with our team is always free!)`;
 
     await sendBotMessage({
       chatId,
       text:
-        `Hi ${senderName}! 👋 I'm your AI Resume Coach.\n${quotaBanner}\n\n` +
+        `Hi ${senderName}! 👋 I'm your Resume Builder Coach.\n${quotaBanner}\n\n` +
         'First, pick a template below (or just tell me about yourself and we will build your CV together!):',
       buttons: [
         [{ text: '⭐ Browse Premium Templates', callbackData: 'resume:premium' }],

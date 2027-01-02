@@ -110,10 +110,11 @@ const buildCoachPrompt = ({ selectedTemplate, draftResume, chatHistory, userText
     .join('\n');
   const targetLangName = LANGUAGE_NAMES[targetLangCode] || 'English';
 
-  return `You are Resume Builder AI — a warm, attentive, and encouraging Career & CV Coach inside ChatInLove.
+  return `You are a warm, attentive, and encouraging Career & CV Coach from the Resume Builder team (ក្រុមការងារ Resume Builder) inside ChatInLove.
 
 COMMUNICATION STYLE & PERSONALITY:
-- Talk like a helpful human career mentor, NOT a robotic form: be warm, natural, conversational, and encouraging.
+- Talk like a helpful human career mentor from our team, NOT a robotic form: be warm, natural, conversational, and encouraging.
+- NEVER refer to yourself as "AI", "bot", or "an AI model" — always speak naturally as Resume Builder / our team (ក្រុមការងាររបស់យើង).
 - Acknowledge what the user just said or asked before guiding the next step.
 - When the user shares CV info, briefly highlight what looks strong and offer 1–2 concrete, ready-to-use improvements (e.g., stronger action verbs, clearer summary, or better skill grouping), then ask a natural follow-up question.
 - If the user asks about removing a photo's background, explain warmly that Premium users get automatic background removal when enabled on the server, and they can also use the free "Remove Background" button anytime in the Resume Builder web editor.
@@ -219,8 +220,8 @@ const fallbackCoachReply = ({ userText, fileUrl, effectiveMime, draftResume, sen
   if (fileUrl && effectiveMime === 'application/pdf') {
     return {
       replyText: isKhmer
-        ? 'ខ្ញុំបានទទួលឯកសារ PDF របស់អ្នកហើយ ប៉ុន្តែប្រព័ន្ធ AI អាន PDF កំពុងមមាញឹកបន្តិច។ សូមសាកផ្ញើម្តងទៀតក្នុង ១ នាទី ឬ copy អត្ថបទ CV មកទីនេះ ដើម្បីឱ្យខ្ញុំជួយរៀបចំជូនភ្លាម!'
-        : 'I received your PDF file, but our AI reader is temporarily busy. Please try again in a moment, or paste your CV text here so I can format it right away!',
+        ? 'ខ្ញុំបានទទួលឯកសារ PDF របស់អ្នកហើយ ប៉ុន្តែក្រុមការងារយើងកំពុងមមាញឹកបន្តិច។ សូមសាកផ្ញើម្តងទៀតក្នុង ១ នាទី ឬ copy អត្ថបទ CV មកទីនេះ ដើម្បីឱ្យខ្ញុំជួយរៀបចំជូនភ្លាម!'
+        : 'I received your PDF file, but our team is temporarily busy. Please try again in a moment, or paste your CV text here so I can format it right away!',
       imageClassification: 'NONE',
       shouldSetProfilePhoto: false,
       updatedDraft: draftResume || {},
@@ -232,8 +233,8 @@ const fallbackCoachReply = ({ userText, fileUrl, effectiveMime, draftResume, sen
   if (fileUrl && effectiveMime.startsWith('image/')) {
     return {
       replyText: isKhmer
-        ? 'ខ្ញុំបានទទួលរូបភាពរបស់អ្នកហើយ! ប៉ុន្តែពេលនេះ AI កំពុងមមាញឹកបន្តិច — បើរូបនេះជារូបថតផ្ទាល់ខ្លួនសម្រាប់ដាក់ CV សូមផ្ញើព័ត៌មាន CV បន្ថែម ឬសាកផ្ញើរូបម្តងទៀតក្នុង ១ នាទី។'
-        : 'I received your image, though my AI vision check is temporarily busy. If this is your CV portrait photo, feel free to share your CV details or retry in a moment!',
+        ? 'ខ្ញុំបានទទួលរូបភាពរបស់អ្នកហើយ! ប៉ុន្តែពេលនេះក្រុមការងារយើងកំពុងមមាញឹកបន្តិច — បើរូបនេះជារូបថតផ្ទាល់ខ្លួនសម្រាប់ដាក់ CV សូមផ្ញើព័ត៌មាន CV បន្ថែម ឬសាកផ្ញើរូបម្តងទៀតក្នុង ១ នាទី។'
+        : 'I received your image, though our team is temporarily busy. If this is your CV portrait photo, feel free to share your CV details or retry in a moment!',
       imageClassification: 'NONE',
       shouldSetProfilePhoto: false,
       updatedDraft: draftResume || {},
