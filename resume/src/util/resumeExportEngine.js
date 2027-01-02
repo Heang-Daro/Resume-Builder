@@ -133,18 +133,53 @@ const dataUrlToUint8 = (dataUrl) => {
   return { data: bytes, type };
 };
 
-const loadBrowserImageBytes = async (src) => {
+const loadBrowserImageBytes = async (src, circularBorderHex = null) => {
   const raw = String(src || '').trim();
   if (!raw) return null;
-  if (raw.startsWith('data:image/')) return dataUrlToUint8(raw);
+  if (!circularBorderHex) {
+    if (raw.startsWith('data:image/')) return dataUrlToUint8(raw);
+    try {
+      const res = await fetch(raw);
+      if (!res.ok) return null;
+      const ct = (res.headers.get('content-type') || '').toLowerCase();
+      return { data: new Uint8Array(await res.arrayBuffer()), type: ct.includes('png') ? 'png' : 'jpg' };
+    } catch {
+      return null;
+    }
+  }
   try {
-    const res = await fetch(raw);
-    if (!res.ok) return null;
-    const ct = (res.headers.get('content-type') || '').toLowerCase();
-    const type = ct.includes('png') ? 'png' : 'jpg';
-    return { data: new Uint8Array(await res.arrayBuffer()), type };
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    await new Promise((resolve, reject) => {
+      img.onload = resolve;
+      img.onerror = reject;
+      img.src = raw;
+    });
+    const size = 256;
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    const borderW = 8;
+    const r = size / 2;
+    ctx.beginPath();
+    ctx.arc(r, r, r - borderW / 2, 0, Math.PI * 2);
+    ctx.closePath();
+    ctx.save();
+    ctx.clip();
+    const minSide = Math.min(img.naturalWidth || img.width, img.naturalHeight || img.height);
+    const sx = ((img.naturalWidth || img.width) - minSide) / 2;
+    const sy = ((img.naturalHeight || img.height) - minSide) / 2;
+    ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+    ctx.restore();
+    ctx.lineWidth = borderW;
+    ctx.strokeStyle = `#${circularBorderHex.replace('#', '')}`;
+    ctx.beginPath();
+    ctx.arc(r, r, r - borderW / 2, 0, Math.PI * 2);
+    ctx.stroke();
+    return dataUrlToUint8(canvas.toDataURL('image/png'));
   } catch {
-    return null;
+    return raw.startsWith('data:image/') ? dataUrlToUint8(raw) : null;
   }
 };
 
@@ -178,7 +213,7 @@ export const exportResumeDOCX = async (data, filename = "resume", templateId = "
   } = data;
 
   const [photoImg, qrImg] = await Promise.all([
-    loadBrowserImageBytes(profile.profilePreviewUrl),
+    loadBrowserImageBytes(profile.profilePreviewUrl, style.bannerBg),
     (async () => {
       const validUrl = normalizeDocxPortfolioUrl(contact.portfolio);
       if (!validUrl) return null;
@@ -208,9 +243,12 @@ export const exportResumeDOCX = async (data, filename = "resume", templateId = "
 
   const makeBullet = (text, colorHex = '374151', size = 18) =>
     new Paragraph({
-      bullet: { level: 0 },
       spacing: { after: 35 },
-      children: [new TextRun({ text: String(text || '').trim().replace(/^[•\-*]\s*/, ''), size, color: colorHex })],
+      indent: { left: 220, hanging: 140 },
+      children: [
+        new TextRun({ text: '•  ', bold: true, size, color: colorHex }),
+        new TextRun({ text: String(text || '').trim().replace(/^[•\-*]\s*/, ''), size, color: colorHex }),
+      ],
     });
 
   const contactEntries = [
@@ -340,10 +378,46 @@ export const exportResumeDOCX = async (data, filename = "resume", templateId = "
 
   if (languages.length) {
     mainChildren.push(makeMainHeading('Languages'));
-    languages.forEach((l) => {
-      const name = typeof l === 'string' ? l : l?.name || '';
-      if (!isEmpty(name)) mainChildren.push(makeBullet(`${name}${l?.progress ? ` — ${l.progress}%` : ''}`, '111827', 18));
-    });
+    const langRows = languages
+      .map((l) => {
+        const name = typeof l === 'string' ? l : l?.name || '';
+        if (isEmpty(name)) return null;
+        const pct = Math.max(20, Math.min(100, Number(l?.progress) || 80));
+        const starsCount = Math.max(1, Math.min(5, Math.round(pct / 20)));
+        const starsText = '★'.repeat(starsCount) + '☆'.repeat(5 - starsCount);
+        return new TableRow({
+          children: [
+            new TableCell({
+              width: { size: 65, type: WidthType.PERCENTAGE },
+              borders: NO_BORDERS,
+              children: [
+                new Paragraph({
+                  spacing: { after: 35 },
+                  children: [
+                    new TextRun({ text: '•  ', bold: true, size: 18, color: '111827' }),
+                    new TextRun({ text: name, bold: true, size: 18, color: '111827' }),
+                  ],
+                }),
+              ],
+            }),
+            new TableCell({
+              width: { size: 35, type: WidthType.PERCENTAGE },
+              borders: NO_BORDERS,
+              children: [
+                new Paragraph({
+                  alignment: AlignmentType.RIGHT,
+                  spacing: { after: 35 },
+                  children: [new TextRun({ text: starsText, size: 20, color: style.accent })],
+                }),
+              ],
+            }),
+          ],
+        });
+      })
+      .filter(Boolean);
+    if (langRows.length) {
+      mainChildren.push(new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, borders: NO_BORDERS, rows: langRows }));
+    }
   }
 
   if (projects.length) {

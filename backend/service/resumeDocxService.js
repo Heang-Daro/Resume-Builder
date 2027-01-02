@@ -123,9 +123,10 @@ const makeMainHeading = (title, accentHex) =>
 
 const makeBullet = (text, colorHex = '374151', size = 18) =>
   new Paragraph({
-    bullet: { level: 0 },
     spacing: { after: 35 },
+    indent: { left: 220, hanging: 140 },
     children: [
+      new TextRun({ text: '•  ', bold: true, size, color: colorHex }),
       new TextRun({
         text: cleanText(text).replace(/^[•\-*]\s*/, ''),
         size,
@@ -365,11 +366,43 @@ export const generateResumeDocxBuffer = async (draft = {}, template = {}) => {
 
   if (languages.length) {
     mainChildren.push(makeMainHeading('Languages', style.accent));
-    for (const lang of languages) {
-      if (cleanText(lang.name)) {
-        const level = lang.progress ? `${lang.progress}%` : 'Fluent';
-        mainChildren.push(makeBullet(`${cleanText(lang.name)} — ${level}`, '111827', 18));
-      }
+    const langRows = languages
+      .filter((lang) => cleanText(lang.name))
+      .map((lang) => {
+        const pct = Math.max(20, Math.min(100, Number(lang.progress) || 80));
+        const starsCount = Math.max(1, Math.min(5, Math.round(pct / 20)));
+        const starsText = '★'.repeat(starsCount) + '☆'.repeat(5 - starsCount);
+        return new TableRow({
+          children: [
+            new TableCell({
+              width: { size: 65, type: WidthType.PERCENTAGE },
+              borders: NO_BORDERS,
+              children: [
+                new Paragraph({
+                  spacing: { after: 35 },
+                  children: [
+                    new TextRun({ text: '•  ', bold: true, size: 18, color: '111827' }),
+                    new TextRun({ text: cleanText(lang.name), bold: true, size: 18, color: '111827' }),
+                  ],
+                }),
+              ],
+            }),
+            new TableCell({
+              width: { size: 35, type: WidthType.PERCENTAGE },
+              borders: NO_BORDERS,
+              children: [
+                new Paragraph({
+                  alignment: AlignmentType.RIGHT,
+                  spacing: { after: 35 },
+                  children: [new TextRun({ text: starsText, size: 20, color: style.accent })],
+                }),
+              ],
+            }),
+          ],
+        });
+      });
+    if (langRows.length) {
+      mainChildren.push(new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, borders: NO_BORDERS, rows: langRows }));
     }
   }
 
