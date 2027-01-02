@@ -661,7 +661,7 @@ export const verifyChatInLoveBot = async () => {
 
   try {
     const profile = await getBotProfile();
-    const profileId = profile?.id || profile?.user?.id || profile?.bot?.id;
+    const profileId = profile?.botUserId || profile?.user?.id || profile?.id || profile?.bot?.id;
 
     if (profileId && String(profileId) !== String(botUserId)) {
       console.warn('ChatInLove bot profile ID does not match CHATINLOVE_BOT_USER_ID');

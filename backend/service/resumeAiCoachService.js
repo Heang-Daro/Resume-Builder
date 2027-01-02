@@ -400,9 +400,7 @@ export const evaluateResumeTurn = async ({
     parts.push(filePart);
   }
 
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 30_000);
-  const candidateModels = [...new Set([DEFAULT_GEMINI_MODEL, 'gemini-3.5-flash', DEFAULT_GEMINI_MODEL])];
+  const candidateModels = [...new Set([DEFAULT_GEMINI_MODEL, 'gemini-3.5-flash', 'gemini-3.8-flash-lite'])];
   try {
     let rawText = null;
     let lastError = null;
@@ -410,36 +408,49 @@ export const evaluateResumeTurn = async ({
     for (let idx = 0; idx < candidateModels.length; idx += 1) {
       const modelName = candidateModels[idx];
       if (idx > 0) {
-        await new Promise((r) => setTimeout(r, 800));
+        await new Promise((r) => setTimeout(r, 900));
       }
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-      const response = await fetch(url, {
-        method: 'POST',
-        signal: controller.signal,
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ role: 'user', parts }],
-          generationConfig: {
-            temperature: 0.35,
-            responseMimeType: 'application/json',
-          },
-        }),
-      });
+      const attemptController = new AbortController();
+      const attemptTimeout = setTimeout(() => attemptController.abort(), 45_000);
+      try {
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+        const response = await fetch(url, {
+          method: 'POST',
+          signal: attemptController.signal,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ role: 'user', parts }],
+            generationConfig: {
+              temperature: 0.35,
+              responseMimeType: 'application/json',
+            },
+          }),
+        });
 
-      if (!response.ok) {
-        const errText = await response.text().catch(() => '');
-        lastError = new Error(`Gemini API failed (${response.status}): ${errText.slice(0, 200)}`);
-        if ([404, 429, 500, 503].includes(response.status)) {
-          console.warn(`[ResumeCoach] Model ${modelName} failed (${response.status}), trying fallback model if available`);
+        if (!response.ok) {
+          const errText = await response.text().catch(() => '');
+          lastError = new Error(`Gemini API failed (${response.status}): ${errText.slice(0, 200)}`);
+          if ([404, 429, 500, 503].includes(response.status)) {
+            console.warn(`[ResumeCoach] Model ${modelName} failed (${response.status}), trying fallback model if available`);
+            continue;
+          }
+          throw lastError;
+        }
+
+        const payload = await response.json();
+        rawText = payload?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (rawText) break;
+        lastError = new Error('Empty Gemini response');
+      } catch (attemptErr) {
+        lastError = attemptErr;
+        if (attemptErr?.name === 'AbortError') {
+          console.warn(`[ResumeCoach] Model ${modelName} timed out after 45s, trying fallback model if available`);
           continue;
         }
-        throw lastError;
+        throw attemptErr;
+      } finally {
+        clearTimeout(attemptTimeout);
       }
-
-      const payload = await response.json();
-      rawText = payload?.candidates?.[0]?.content?.parts?.[0]?.text;
-      if (rawText) break;
-      lastError = new Error('Empty Gemini response');
     }
 
     if (!rawText) {
@@ -485,8 +496,6 @@ export const evaluateResumeTurn = async ({
       senderName,
       targetLangCode,
     });
-  } finally {
-    clearTimeout(timeout);
   }
 };
 
