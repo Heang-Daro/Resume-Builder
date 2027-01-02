@@ -2,12 +2,14 @@ import {
   AlignmentType,
   BorderStyle,
   Document,
+  HeightRule,
   ImageRun,
   Packer,
   Paragraph,
   ShadingType,
   Table,
   TableCell,
+  TableLayoutType,
   TableRow,
   TextRun,
   WidthType,
@@ -411,22 +413,25 @@ export const generateResumeDocxBuffer = async (draft = {}, template = {}) => {
   if (style.layout === 'sidebar-left') {
     docChildren = [
       new Table({
-        width: { size: 100, type: WidthType.PERCENTAGE },
+        width: { size: 11906, type: WidthType.DXA },
+        columnWidths: [4286, 7620],
+        layout: TableLayoutType.FIXED,
         borders: NO_BORDERS,
         rows: [
           new TableRow({
+            height: { value: 16838, rule: HeightRule.ATLEAST },
             children: [
               new TableCell({
-                width: { size: 36, type: WidthType.PERCENTAGE },
+                width: { size: 4286, type: WidthType.DXA },
                 shading: { type: ShadingType.CLEAR, color: 'auto', fill: style.sidebarBg },
-                margins: { top: 240, bottom: 240, left: 200, right: 200 },
+                margins: { top: 320, bottom: 320, left: 260, right: 240 },
                 borders: NO_BORDERS,
                 children: sidebarChildren.length ? sidebarChildren : [new Paragraph('')],
               }),
               new TableCell({
-                width: { size: 64, type: WidthType.PERCENTAGE },
+                width: { size: 7620, type: WidthType.DXA },
                 shading: { type: ShadingType.CLEAR, color: 'auto', fill: 'FFFFFF' },
-                margins: { top: 240, bottom: 240, left: 260, right: 220 },
+                margins: { top: 320, bottom: 320, left: 320, right: 280 },
                 borders: NO_BORDERS,
                 children: mainChildren.length ? mainChildren : [new Paragraph('')],
               }),
@@ -513,10 +518,19 @@ export const generateResumeDocxBuffer = async (draft = {}, template = {}) => {
   }
 
   const doc = new Document({
+    styles: {
+      default: {
+        document: {
+          run: { font: 'Calibri', size: 18, color: '1F2937' },
+          paragraph: { spacing: { line: 240, after: 40 } },
+        },
+      },
+    },
     sections: [
       {
         properties: {
           page: {
+            size: { width: 11906, height: 16838 },
             margin: style.layout === 'sidebar-left'
               ? { top: 0, right: 0, bottom: 0, left: 0 }
               : { top: 480, right: 560, bottom: 480, left: 560 },
