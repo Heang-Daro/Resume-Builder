@@ -194,6 +194,7 @@ YOUR STRICT RULES:
    - If info is complete AND "profileInfo.profilePreviewUrl" is still empty AND the user hasn't said to skip the photo yet, ask if they'd like to upload a portrait photo (or skip it).
    - Set "readyToGenerate": true ONLY when "updatedDraft" is genuinely complete and well-written.
    - Set "userConfirmedGenerate": true ONLY if "readyToGenerate" is true AND the user explicitly asked to generate/create the final PDF right now (e.g., "generate", "create pdf", "បង្កើត", "ធ្វើចេញមក", "skip photo and create").
+   - Set "userRequestedDocx": true ONLY if "readyToGenerate" is true AND the user explicitly asked for an editable Word / .docx / Docs file (e.g., "word", "docx", "docs", "យកជា word", "យកជា docs", "កែខ្លួនឯង").
 5. REVIEWING / SHOWING CURRENT CV DRAFT:
    - Whenever the user asks to see, check, or review their saved CV information (e.g. "មើលព័ត៌មាន", "show my info", "review"), you MUST explicitly print the actual populated fields from "CURRENT DRAFT RESUME JSON" inside "replyText" (Name, Job Title, Contact, Summary, Experience, Education, Skills, Languages, Photo uploaded or not) — NEVER say "Here is your CV info" without listing the actual details! If "CURRENT DRAFT RESUME JSON" is empty, tell them clearly that no CV info has been saved yet and ask for their details.
 
@@ -205,7 +206,8 @@ Return STRICT JSON ONLY (no markdown fences):
   "shouldSetProfilePhoto": boolean,
   "updatedDraft": { ... },
   "readyToGenerate": boolean,
-  "userConfirmedGenerate": boolean
+  "userConfirmedGenerate": boolean,
+  "userRequestedDocx": boolean
 }`;
 };
 
@@ -289,6 +291,7 @@ const fallbackCoachReply = ({ userText, fileUrl, effectiveMime, draftResume, sen
   }
 
   const ready = hasMinimumResumeQuality(merged);
+  const wantsDocx = /\b(docx?|word|docs)\b|ឯកសារ\s*(word|docs)/i.test(lower);
   const wantsGenerate = /\b(generate|create|export|build)\b|បង្កើត/i.test(lower);
   const asksBgRemove = /remove\s*back|background|លុប.*ផ្ទៃ|ផ្ទៃខាងក្រោយ/i.test(lower);
   const asksReview = /មើល.*ព័ត៌មាន|ពិនិត្យ|ឡើងវិញ|\b(review|show|status|draft|check)\b/i.test(lower);
@@ -360,16 +363,19 @@ const fallbackCoachReply = ({ userText, fileUrl, effectiveMime, draftResume, sen
   }
 
   return {
-    replyText: wantsGenerate
-      ? (isKhmer ? 'បាទ/ចាស! កំពុងរៀបចំបង្កើត PDF Resume ជូនបងឥឡូវនេះ... 📄✨' : 'Awesome! Generating your formatted PDF resume now... 📄✨')
-      : (isKhmer
-        ? 'ព័ត៌មាន CV របស់បងរួចរាល់ល្អហើយ! 👍 តើបងចង់កែលម្អបន្ថែមត្រង់ណា ឬចង់ចុច **"Generate PDF Now"** ដើម្បីទទួលឯកសារតែម្តង?'
-        : 'Your CV details look solid! 👍 Would you like to polish any section further, upload a portrait photo, or generate your PDF now?'),
+    replyText: wantsDocx
+      ? (isKhmer ? 'បាទ/ចាស! កំពុងបង្កើតឯកសារ Word (.docx) ដើម្បីឱ្យបងយកទៅកែបន្ថែមបាន... 📝✨' : 'Sure! Generating your editable Word (.docx) resume now... 📝✨')
+      : wantsGenerate
+        ? (isKhmer ? 'បាទ/ចាស! កំពុងរៀបចំបង្កើត PDF Resume ជូនបងឥឡូវនេះ... 📄✨' : 'Awesome! Generating your formatted PDF resume now... 📄✨')
+        : (isKhmer
+          ? 'ព័ត៌មាន CV របស់បងរួចរាល់ល្អហើយ! 👍 តើបងចង់កែលម្អបន្ថែមត្រង់ណា ឬចង់ចុច **"Generate PDF Now"** / **"Export Word (.docx)"**?'
+          : 'Your CV details look solid! 👍 Would you like to polish any section further, or generate your PDF / editable Word (.docx) now?'),
     imageClassification: 'NONE',
     shouldSetProfilePhoto: false,
     updatedDraft: merged,
     readyToGenerate: true,
-    userConfirmedGenerate: wantsGenerate,
+    userConfirmedGenerate: wantsGenerate && !wantsDocx,
+    userRequestedDocx: wantsDocx,
   };
 };
 
@@ -509,7 +515,8 @@ export const evaluateResumeTurn = async ({
       hasMinimumResumeQuality(updatedDraft);
 
     const readyToGenerate = Boolean(parsed.readyToGenerate && passesQualityGate);
-    const userConfirmedGenerate = Boolean(parsed.userConfirmedGenerate && readyToGenerate);
+    const userRequestedDocx = Boolean(parsed.userRequestedDocx && readyToGenerate);
+    const userConfirmedGenerate = Boolean(parsed.userConfirmedGenerate && readyToGenerate && !userRequestedDocx);
 
     return {
       replyText: String(parsed.replyText || '').trim() || 'Could you share a bit more about your experience and contact details?',
@@ -519,6 +526,7 @@ export const evaluateResumeTurn = async ({
       updatedDraft,
       readyToGenerate,
       userConfirmedGenerate,
+      userRequestedDocx,
     };
   } catch (err) {
     console.warn('[ResumeCoach] Gemini failed, using safe fallback:', err.message);

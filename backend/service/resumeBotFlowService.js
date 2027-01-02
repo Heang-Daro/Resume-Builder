@@ -10,6 +10,7 @@ import {
   removeImageBackgroundFromUrl,
 } from './backgroundRemovalService.js';
 import { generateResumePdfBuffer } from './resumePdfService.js';
+import { generateResumeDocxBuffer } from './resumeDocxService.js';
 
 const sanitizeFileName = (name) =>
   String(name || 'Resume')
@@ -119,9 +120,57 @@ const generateAndSendResumePdf = async ({
     caption: `🎉 Your "${tpl.name}" resume is ready!`,
     buttons: [
       [
+        { text: '📝 Export Word (.docx)', callbackData: 'resume:export_docx' },
         { text: '🔄 Try Another Template', callbackData: 'resume:templates' },
-        { text: '✏️ Edit Info', callbackData: 'resume:edit_more' },
       ],
+      [{ text: '✏️ Edit Info', callbackData: 'resume:edit_more' }],
+    ],
+  });
+  return true;
+};
+
+const generateAndSendResumeDocx = async ({
+  chatId,
+  senderId,
+  senderName,
+  sampleText,
+  draftResume,
+  tpl,
+  sendBotMessage,
+  sendBotMedia,
+  consumeUserQuota,
+}) => {
+  try {
+    await consumeUserQuota(senderId);
+  } catch (err) {
+    if (err?.status === 429) {
+      await sendBotMessage({
+        chatId,
+        text: buildQuotaExhaustedMessage(sampleText),
+        buttons: [[{ text: '⭐ Upgrade to Premium', callbackData: 'resume:upgrade_info' }]],
+      });
+      return false;
+    }
+    throw err;
+  }
+
+  const docxBuffer = await generateResumeDocxBuffer(draftResume, tpl);
+  const fullName = draftResume?.profileInfo?.fullName || draftResume?.fullName || senderName;
+  const docxName = `${sanitizeFileName(fullName)}_${tpl.id}_Resume.docx`;
+
+  await sendBotMedia({
+    chatId,
+    buffer: docxBuffer,
+    fileName: docxName,
+    mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    messageType: 'FILE',
+    caption: `📝 Your editable Word (.docx) resume is ready! You can open and edit it in Microsoft Word or Google Docs.`,
+    buttons: [
+      [
+        { text: '✅ Generate PDF Now', callbackData: 'resume:confirm_generate' },
+        { text: '🔄 Try Another Template', callbackData: 'resume:templates' },
+      ],
+      [{ text: '✏️ Edit Info', callbackData: 'resume:edit_more' }],
     ],
   });
   return true;
@@ -296,8 +345,13 @@ export const executeInteractiveResumeFlow = async ({
     if (hasDraft) {
       await sendBotMessage({
         chatId,
-        text: `✅ Switched template to *${tpl.name}*!\nYour CV info is already saved — would you like to generate the PDF with this template now or edit more details?`,
-        buttons: [[{ text: '✅ Generate PDF Now', callbackData: 'resume:confirm_generate' }]],
+        text: `✅ Switched template to *${tpl.name}*!\nYour CV info is already saved — would you like to generate the PDF or Word (.docx) now, or edit more details?`,
+        buttons: [
+          [
+            { text: '✅ Generate PDF Now', callbackData: 'resume:confirm_generate' },
+            { text: '📝 Export Word (.docx)', callbackData: 'resume:export_docx' },
+          ],
+        ],
       });
     } else {
       await sendBotMessage({
@@ -334,6 +388,31 @@ export const executeInteractiveResumeFlow = async ({
       consumeUserQuota,
       getUserEntitlement,
       message,
+    });
+    return;
+  }
+
+  // 4b. Explicit Export Word (.docx) Button (`resume:export_docx`)
+  if (lowerCallback === 'resume:export_docx') {
+    const session = await BotSession.findOne({ chatId }).lean();
+    const tpl = findTemplateById(session?.selectedTemplateId) || getTemplatesByTier('FREE')[0];
+    if (!hasMinimumResumeQuality(session?.draftResume)) {
+      await sendBotMessage({
+        chatId,
+        text: 'Your CV is still missing some essential info (Full Name, Email/Phone, and Experience/Education/Skills). Tell me a bit more first!',
+      });
+      return;
+    }
+    await generateAndSendResumeDocx({
+      chatId,
+      senderId,
+      senderName,
+      sampleText: text,
+      draftResume: session.draftResume,
+      tpl,
+      sendBotMessage,
+      sendBotMedia,
+      consumeUserQuota,
     });
     return;
   }
@@ -418,6 +497,21 @@ export const executeInteractiveResumeFlow = async ({
       { upsert: true },
     );
 
+    if (ai.userRequestedDocx && ai.readyToGenerate) {
+      await generateAndSendResumeDocx({
+        chatId,
+        senderId,
+        senderName,
+        sampleText: text,
+        draftResume: ai.updatedDraft,
+        tpl,
+        sendBotMessage,
+        sendBotMedia,
+        consumeUserQuota,
+      });
+      return;
+    }
+
     if (ai.userConfirmedGenerate && ai.readyToGenerate) {
       await generateAndSendResumePdf({
         chatId,
@@ -460,8 +554,9 @@ export const executeInteractiveResumeFlow = async ({
       ? [
           [
             { text: '✅ Generate PDF Now', callbackData: 'resume:confirm_generate' },
-            { text: '🎨 Change Template', callbackData: 'resume:templates' },
+            { text: '📝 Export Word (.docx)', callbackData: 'resume:export_docx' },
           ],
+          [{ text: '🎨 Change Template', callbackData: 'resume:templates' }],
         ]
       : undefined;
 
