@@ -5,10 +5,16 @@ import {
   Packer,
   Paragraph,
   TextRun,
-  HeadingLevel,
   AlignmentType,
   BorderStyle,
+  Table,
+  TableRow,
+  TableCell,
+  WidthType,
+  ShadingType,
+  ImageRun,
 } from "docx";
+import QRCode from "qrcode";
 import { saveAs } from "file-saver";
 
 const isEmpty = (val) => !val || (typeof val === "string" && val.trim() === "");
@@ -85,23 +91,78 @@ export const exportResumePNG = async (node, filename = 'resume') => {
     a.click()
 }
 
-//
-// ─────────────────────────────────────────────
-// 4. DOCX EXPORT (NEW 🔥)
-// ─────────────────────────────────────────────
-// expects FULL resume object (not DOM node)
+// ─────────────────────────────
+// 4. TEMPLATE-MATCHED DOCX EXPORT
+// ─────────────────────────────
+const DOCX_TEMPLATE_STYLES = {
+  steelBlue: { layout: 'sidebar-left', sidebarBg: '3D738E', bannerBg: '175873', accent: '175873', sidebarText: '111827', bannerText: 'FFFFFF' },
+  charcoalCurve: { layout: 'sidebar-left', sidebarBg: '4B4E4D', bannerBg: 'FFFFFF', accent: '4B4E4D', sidebarText: 'F3F4F6', bannerText: '4B4E4D' },
+  onyxTimeline: { layout: 'sidebar-left', sidebarBg: '2F2F2F', bannerBg: '3F3F46', accent: '2F2F2F', sidebarText: 'E5E7EB', bannerText: 'FFFFFF' },
+  ribbonSlate: { layout: 'sidebar-left', sidebarBg: 'E6E7E9', bannerBg: '4B4B4B', accent: '4B4B4B', sidebarText: '1F2937', bannerText: 'FFFFFF' },
+  diagonalTeal: { layout: 'sidebar-left', sidebarBg: '214E57', bannerBg: '183C43', accent: '214E57', sidebarText: 'E5E7EB', bannerText: 'FFFFFF' },
+  slateHeader: { layout: 'sidebar-left', sidebarBg: '6B6B6B', bannerBg: '525252', accent: '6B6B6B', sidebarText: 'F3F4F6', bannerText: 'FFFFFF' },
+  organicWave: { layout: 'sidebar-left', sidebarBg: 'F5F3EF', bannerBg: '4A4A48', accent: '4A4A48', sidebarText: '1F2937', bannerText: 'FFFFFF' },
+  coffee: { layout: 'sidebar-left', sidebarBg: '5C4033', bannerBg: '473026', accent: '5C4033', sidebarText: 'FDF8F3', bannerText: 'FFFFFF' },
+  premiumGrey: { layout: 'sidebar-left', sidebarBg: '2D3748', bannerBg: '1A202C', accent: '2D3748', sidebarText: 'E2E8F0', bannerText: 'FFFFFF' },
+  premiumTeal: { layout: 'sidebar-left', sidebarBg: '0F766E', bannerBg: '115E59', accent: '0F766E', sidebarText: 'F0FDFA', bannerText: 'FFFFFF' },
+  headerBanner: { layout: 'banner', sidebarBg: 'F8FAFC', bannerBg: '312E81', accent: '312E81', sidebarText: '1E293B', bannerText: 'FFFFFF' },
+  wedding: { layout: 'banner', sidebarBg: 'FFF1F2', bannerBg: '9F1239', accent: 'BE123C', sidebarText: '1F2937', bannerText: 'FFFFFF' },
+  classic: { layout: 'banner', sidebarBg: 'F8FAFC', bannerBg: '1E3A5F', accent: '1E3A5F', sidebarText: '1E293B', bannerText: 'FFFFFF' },
+  minimal: { layout: 'minimal', sidebarBg: 'FFFFFF', bannerBg: '111827', accent: '111827', sidebarText: '111827', bannerText: 'FFFFFF' },
+};
 
+const NO_BORDERS = {
+  top: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
+  bottom: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
+  left: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
+  right: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
+  insideHorizontal: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
+  insideVertical: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
+};
 
+const dataUrlToUint8 = (dataUrl) => {
+  const commaIdx = String(dataUrl || '').indexOf(',');
+  if (commaIdx < 0) return null;
+  const header = dataUrl.slice(0, commaIdx).toLowerCase();
+  const type = header.includes('png') ? 'png' : 'jpg';
+  const bin = atob(dataUrl.slice(commaIdx + 1));
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i);
+  return { data: bytes, type };
+};
 
+const loadBrowserImageBytes = async (src) => {
+  const raw = String(src || '').trim();
+  if (!raw) return null;
+  if (raw.startsWith('data:image/')) return dataUrlToUint8(raw);
+  try {
+    const res = await fetch(raw);
+    if (!res.ok) return null;
+    const ct = (res.headers.get('content-type') || '').toLowerCase();
+    const type = ct.includes('png') ? 'png' : 'jpg';
+    return { data: new Uint8Array(await res.arrayBuffer()), type };
+  } catch {
+    return null;
+  }
+};
 
+const normalizeDocxPortfolioUrl = (raw) => {
+  const trimmed = String(raw || '').trim();
+  if (!trimmed || /\s/.test(trimmed)) return '';
+  const candidate = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  try {
+    const parsed = new URL(candidate);
+    if (!parsed.hostname || !parsed.hostname.includes('.')) return '';
+    return parsed.toString();
+  } catch {
+    return '';
+  }
+};
 
-// expects the RESUME DATA OBJECT, not a DOM node
-
-
-// expects the RESUME DATA OBJECT (the `data` from ResumeDataComponent), not a DOM node
-export const exportResumeDOCX = async (data, filename = "resume") => {
+export const exportResumeDOCX = async (data, filename = "resume", templateId = "classic") => {
   if (!data) throw new Error("Resume data not provided");
 
+  const style = DOCX_TEMPLATE_STYLES[templateId] || DOCX_TEMPLATE_STYLES.classic;
   const {
     profile = {},
     contact = {},
@@ -114,222 +175,268 @@ export const exportResumeDOCX = async (data, filename = "resume") => {
     interests = [],
   } = data;
 
-  const children = [];
+  const [photoImg, qrImg] = await Promise.all([
+    loadBrowserImageBytes(profile.profilePreviewUrl),
+    (async () => {
+      const validUrl = normalizeDocxPortfolioUrl(contact.portfolio);
+      if (!validUrl) return null;
+      try {
+        const url = await QRCode.toDataURL(validUrl, { width: 160, margin: 1 });
+        return dataUrlToUint8(url);
+      } catch {
+        return null;
+      }
+    })(),
+  ]);
 
-  // ── Name + Designation ──
-  children.push(
+  const makeBanner = (title) =>
     new Paragraph({
       alignment: AlignmentType.CENTER,
-      heading: HeadingLevel.TITLE,
-      children: [new TextRun({ text: profile.fullName || "Your Name", bold: true })],
-    })
-  );
+      spacing: { before: 140, after: 80 },
+      shading: { type: ShadingType.CLEAR, color: 'auto', fill: style.bannerBg },
+      children: [new TextRun({ text: `  ${title}  `, bold: true, size: 19, color: style.bannerText })],
+    });
 
-  if (!isEmpty(profile.designation)) {
-    children.push(
+  const makeMainHeading = (title) =>
+    new Paragraph({
+      spacing: { before: 160, after: 70 },
+      border: { bottom: { color: style.accent, space: 3, style: BorderStyle.SINGLE, size: 8 } },
+      children: [new TextRun({ text: title, bold: true, size: 22, color: style.accent })],
+    });
+
+  const makeBullet = (text, colorHex = '374151', size = 18) =>
+    new Paragraph({
+      bullet: { level: 0 },
+      spacing: { after: 35 },
+      children: [new TextRun({ text: String(text || '').trim().replace(/^[•\-*]\s*/, ''), size, color: colorHex })],
+    });
+
+  const contactEntries = [
+    ['Phone', contact.phone],
+    ['Email', contact.email],
+    ['Address', contact.location],
+    ['Portfolio', contact.portfolio],
+    ['GitHub', contact.github],
+    ['LinkedIn', contact.linkedin],
+    ['Website', contact.website],
+  ].filter(([, val]) => !isEmpty(val));
+
+  const sidebarChildren = [];
+  if (photoImg) {
+    sidebarChildren.push(
       new Paragraph({
         alignment: AlignmentType.CENTER,
-        children: [new TextRun({ text: profile.designation, italics: true })],
+        spacing: { after: 120 },
+        children: [new ImageRun({ data: photoImg.data, type: photoImg.type, transformation: { width: 108, height: 108 } })],
       })
     );
   }
-
-  // ── Contact line ──
-  const contactLine = [
-    contact.email,
-    contact.phone,
-    contact.location,
-    contact.portfolio,
-    contact.website,
-    contact.linkedin,
-    contact.github,
-  ]
-    .filter((v) => !isEmpty(v))
-    .join("   |   ");
-
-  if (contactLine) {
-    children.push(
-      new Paragraph({
-        alignment: AlignmentType.CENTER,
-        spacing: { after: 200 },
-        children: [new TextRun({ text: contactLine, size: 20 })],
-      })
-    );
+  if (contactEntries.length) {
+    sidebarChildren.push(makeBanner('Contact Information'));
+    contactEntries.forEach(([label, val]) => {
+      sidebarChildren.push(
+        new Paragraph({
+          spacing: { after: 55 },
+          children: [
+            new TextRun({ text: `${label}: `, bold: true, size: 17, color: style.sidebarText }),
+            new TextRun({ text: String(val), italics: true, size: 17, color: style.sidebarText }),
+          ],
+        })
+      );
+    });
   }
-
-  // ── Summary ──
   if (!isEmpty(profile.summary)) {
-    children.push(
-      new Paragraph({ text: "Summary", heading: HeadingLevel.HEADING_2 }),
-      new Paragraph({ text: profile.summary, spacing: { after: 200 } })
+    sidebarChildren.push(makeBanner('About me'));
+    sidebarChildren.push(new Paragraph({ spacing: { after: 80 }, children: [new TextRun({ text: profile.summary, size: 17, color: style.sidebarText })] }));
+  }
+  if (skills.length) {
+    sidebarChildren.push(makeBanner('Professional Skills'));
+    skills.forEach((s) => {
+      const name = typeof s === 'string' ? s : s?.name || '';
+      if (!isEmpty(name)) sidebarChildren.push(makeBullet(name, style.sidebarText, 17));
+    });
+  }
+  if (interests.length) {
+    sidebarChildren.push(makeBanner('Interests'));
+    interests.forEach((item) => {
+      const name = typeof item === 'string' ? item : item?.name || '';
+      if (!isEmpty(name)) sidebarChildren.push(makeBullet(name, style.sidebarText, 17));
+    });
+  }
+  if (qrImg) {
+    sidebarChildren.push(
+      new Paragraph({
+        alignment: AlignmentType.CENTER,
+        spacing: { before: 140, after: 40 },
+        children: [new ImageRun({ data: qrImg.data, type: qrImg.type, transformation: { width: 72, height: 72 } })],
+      }),
+      new Paragraph({
+        alignment: AlignmentType.CENTER,
+        children: [new TextRun({ text: 'SCAN PORTFOLIO', bold: true, size: 14, color: style.sidebarText })],
+      })
     );
   }
 
-  // ── Work Experience ──
-  if (work.length > 0) {
-    children.push(new Paragraph({ text: "Experience", heading: HeadingLevel.HEADING_2 }));
+  const mainChildren = [];
+  if (style.layout === 'sidebar-left') {
+    mainChildren.push(
+      new Paragraph({
+        spacing: { after: 30 },
+        children: [new TextRun({ text: (profile.fullName || 'Your Name').toUpperCase(), bold: true, size: 34, color: '111827' })],
+      })
+    );
+    if (!isEmpty(profile.designation)) {
+      mainChildren.push(
+        new Paragraph({
+          spacing: { after: 120 },
+          children: [new TextRun({ text: profile.designation.toUpperCase(), bold: true, size: 18, color: style.accent })],
+        })
+      );
+    }
+  } else if (!isEmpty(profile.summary)) {
+    mainChildren.push(makeMainHeading('Profile / Summary'));
+    mainChildren.push(new Paragraph({ spacing: { after: 80 }, children: [new TextRun({ text: profile.summary, size: 18, color: '374151' })] }));
+  }
 
+  if (work.length) {
+    mainChildren.push(makeMainHeading('Experience'));
     work.forEach((job) => {
-      children.push(
+      const dates = [job.startDate, job.endDate].filter(Boolean).join(' – ');
+      mainChildren.push(
         new Paragraph({
+          spacing: { before: 60, after: 30 },
           children: [
-            new TextRun({ text: job.role || "", bold: true }),
-            ...(!isEmpty(job.company)
-              ? [new TextRun({ text: `  —  ${job.company}` })]
-              : []),
+            new TextRun({ text: `${job.role || ''}${job.company ? ` — ${job.company}` : ''}`, bold: true, size: 19, color: '111827' }),
+            ...(dates ? [new TextRun({ text: `   (${dates})`, italics: true, size: 17, color: '6B7280' })] : []),
           ],
         })
       );
-
-      if (job.startDate || job.endDate) {
-        children.push(
-          new Paragraph({
-            children: [
-              new TextRun({
-                text: `${job.startDate || ""} – ${job.endDate || "Present"}`,
-                italics: true,
-                size: 20,
-              }),
-            ],
-          })
-        );
-      }
-
       if (!isEmpty(job.description)) {
-        // split multi-line descriptions into separate paragraphs/bullets
-        job.description
-          .split(/\r?\n/)
-          .map((line) => line.trim().replace(/^[•\-*]\s*/, ""))
-          .filter(Boolean)
-          .forEach((line) => {
-            children.push(new Paragraph({ text: line, bullet: { level: 0 } }));
-          });
-      }
-
-      children.push(new Paragraph({ text: "", spacing: { after: 100 } }));
-    });
-  }
-
-  // ── Projects ──
-  if (projects.length > 0) {
-    children.push(new Paragraph({ text: "Projects", heading: HeadingLevel.HEADING_2 }));
-
-    projects.forEach((p) => {
-      children.push(
-        new Paragraph({
-          children: [new TextRun({ text: p.title || "", bold: true })],
-        })
-      );
-
-      const links = [
-        !isEmpty(p.github) ? `Source: ${p.github}` : null,
-        !isEmpty(p.liveDemo) ? `Live: ${p.liveDemo}` : null,
-      ].filter(Boolean);
-
-      if (links.length) {
-        children.push(
-          new Paragraph({
-            children: [new TextRun({ text: links.join("   |   "), size: 20, italics: true })],
-          })
-        );
-      }
-
-      if (!isEmpty(p.description)) {
-        children.push(new Paragraph({ text: p.description, spacing: { after: 100 } }));
+        job.description.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).forEach((line) => mainChildren.push(makeBullet(line, '374151', 18)));
       }
     });
   }
 
-  // ── Education ──
-  if (education.length > 0) {
-    children.push(new Paragraph({ text: "Education", heading: HeadingLevel.HEADING_2 }));
-
+  if (education.length) {
+    mainChildren.push(makeMainHeading('Education'));
     education.forEach((ed) => {
-      children.push(
-        new Paragraph({
-          children: [
-            new TextRun({ text: ed.degree || "", bold: true }),
-            ...(!isEmpty(ed.school) ? [new TextRun({ text: `  —  ${ed.school}` })] : []),
-          ],
-        })
-      );
-
-      if (ed.startDate || ed.endDate) {
-        children.push(
+      const dates = [ed.startDate, ed.endDate].filter(Boolean).join('-');
+      const title = [ed.degree, ed.school, ed.description].filter((v) => !isEmpty(v)).join(' — ');
+      if (title || dates) {
+        mainChildren.push(
           new Paragraph({
+            spacing: { after: 60 },
             children: [
-              new TextRun({
-                text: `${ed.startDate || ""} – ${ed.endDate || "Present"}`,
-                italics: true,
-                size: 20,
-              }),
+              ...(dates ? [new TextRun({ text: `${dates}: `, bold: true, size: 18, color: '111827' })] : []),
+              new TextRun({ text: title, size: 18, color: '374151' }),
             ],
           })
         );
       }
+    });
+  }
 
-      if (!isEmpty(ed.description)) {
-        children.push(new Paragraph({ text: ed.description, spacing: { after: 100 } }));
+  if (languages.length) {
+    mainChildren.push(makeMainHeading('Languages'));
+    languages.forEach((l) => {
+      const name = typeof l === 'string' ? l : l?.name || '';
+      if (!isEmpty(name)) mainChildren.push(makeBullet(`${name}${l?.progress ? ` — ${l.progress}%` : ''}`, '111827', 18));
+    });
+  }
+
+  if (projects.length) {
+    mainChildren.push(makeMainHeading('Projects'));
+    projects.forEach((proj) => {
+      if (isEmpty(proj.title)) return;
+      mainChildren.push(new Paragraph({ spacing: { before: 60, after: 25 }, children: [new TextRun({ text: proj.title, bold: true, size: 19, color: '111827' })] }));
+      if (!isEmpty(proj.description)) {
+        mainChildren.push(new Paragraph({ spacing: { after: 60 }, children: [new TextRun({ text: proj.description, size: 18, color: '374151' })] }));
       }
     });
   }
 
-  // ── Certifications ──
   const validCerts = certifications
-    .map((c) =>
-      [c.title, c.issuer ? `(${c.issuer})` : null, c.year ? `– ${c.year}` : null]
-        .filter((part) => !isEmpty(part))
-        .join(" ")
-    )
-    .filter((label) => !isEmpty(label));
+    .map((c) => [c.title, c.issuer, c.year].filter((v) => !isEmpty(v)).join(' — '))
+    .filter((v) => !isEmpty(v));
+  if (validCerts.length) {
+    mainChildren.push(makeMainHeading('Certifications'));
+    validCerts.forEach((label) => mainChildren.push(makeBullet(label, '374151', 18)));
+  }
 
-  if (validCerts.length > 0) {
-    children.push(new Paragraph({ text: "Certifications", heading: HeadingLevel.HEADING_2 }));
-    validCerts.forEach((label) => {
-      children.push(new Paragraph({ text: label, bullet: { level: 0 } }));
+  if (style.layout !== 'sidebar-left' && skills.length) {
+    mainChildren.push(makeMainHeading('Skills'));
+    skills.forEach((s) => {
+      const name = typeof s === 'string' ? s : s?.name || '';
+      if (!isEmpty(name)) mainChildren.push(makeBullet(name, '374151', 18));
     });
   }
 
-  // ── Skills (array of objects: { name, progress }) ──
-  if (skills.length > 0) {
-    const skillNames = skills
-      .map((s) => (typeof s === "string" ? s : s?.name || ""))
-      .filter(Boolean);
-
-    if (skillNames.length) {
-      children.push(
-        new Paragraph({ text: "Skills", heading: HeadingLevel.HEADING_2 }),
-        new Paragraph({ text: skillNames.join(", "), spacing: { after: 100 } })
-      );
-    }
-  }
-
-  // ── Languages (array of objects: { name, progress }) ──
-  if (languages.length > 0) {
-    const langNames = languages
-      .map((l) => (typeof l === "string" ? l : l?.name || ""))
-      .filter(Boolean);
-
-    if (langNames.length) {
-      children.push(
-        new Paragraph({ text: "Languages", heading: HeadingLevel.HEADING_2 }),
-        new Paragraph({ text: langNames.join(", "), spacing: { after: 100 } })
-      );
-    }
-  }
-
-  // ── Interests (array of plain strings) ──
-  if (interests.length > 0) {
-    const interestNames = interests
-      .map((i) => (typeof i === "string" ? i : i?.name || ""))
-      .filter(Boolean);
-
-    if (interestNames.length) {
-      children.push(
-        new Paragraph({ text: "Interests", heading: HeadingLevel.HEADING_2 }),
-        new Paragraph({ text: interestNames.join(", ") })
-      );
-    }
+  let docChildren = [];
+  if (style.layout === 'sidebar-left') {
+    docChildren = [
+      new Table({
+        width: { size: 100, type: WidthType.PERCENTAGE },
+        borders: NO_BORDERS,
+        rows: [
+          new TableRow({
+            children: [
+              new TableCell({
+                width: { size: 36, type: WidthType.PERCENTAGE },
+                shading: { type: ShadingType.CLEAR, color: 'auto', fill: style.sidebarBg },
+                margins: { top: 240, bottom: 240, left: 200, right: 200 },
+                borders: NO_BORDERS,
+                children: sidebarChildren.length ? sidebarChildren : [new Paragraph('')],
+              }),
+              new TableCell({
+                width: { size: 64, type: WidthType.PERCENTAGE },
+                shading: { type: ShadingType.CLEAR, color: 'auto', fill: 'FFFFFF' },
+                margins: { top: 240, bottom: 240, left: 260, right: 220 },
+                borders: NO_BORDERS,
+                children: mainChildren.length ? mainChildren : [new Paragraph('')],
+              }),
+            ],
+          }),
+        ],
+      }),
+    ];
+  } else {
+    const bannerHeader = new Table({
+      width: { size: 100, type: WidthType.PERCENTAGE },
+      borders: NO_BORDERS,
+      rows: [
+        new TableRow({
+          children: [
+            new TableCell({
+              shading: { type: ShadingType.CLEAR, color: 'auto', fill: style.layout === 'minimal' ? 'FFFFFF' : style.bannerBg },
+              margins: { top: 220, bottom: 220, left: 260, right: 260 },
+              borders: NO_BORDERS,
+              children: [
+                ...(photoImg
+                  ? [
+                      new Paragraph({
+                        alignment: AlignmentType.CENTER,
+                        spacing: { after: 80 },
+                        children: [new ImageRun({ data: photoImg.data, type: photoImg.type, transformation: { width: 84, height: 84 } })],
+                      }),
+                    ]
+                  : []),
+                new Paragraph({
+                  alignment: AlignmentType.CENTER,
+                  children: [new TextRun({ text: (profile.fullName || 'Your Name').toUpperCase(), bold: true, size: 34, color: style.layout === 'minimal' ? '111827' : 'FFFFFF' })],
+                }),
+                ...(!isEmpty(profile.designation)
+                  ? [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: profile.designation, size: 20, color: style.layout === 'minimal' ? '4B5563' : 'E5E7EB' })] })]
+                  : []),
+                ...(contactEntries.length
+                  ? [new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 60 }, children: [new TextRun({ text: contactEntries.map(([, v]) => v).join('  |  '), size: 16, color: style.layout === 'minimal' ? '4B5563' : 'E5E7EB' })] })]
+                  : []),
+              ],
+            }),
+          ],
+        }),
+      ],
+    });
+    docChildren = [bannerHeader, ...mainChildren];
   }
 
   const doc = new Document({
@@ -337,10 +444,12 @@ export const exportResumeDOCX = async (data, filename = "resume") => {
       {
         properties: {
           page: {
-            margin: { top: 600, right: 680, bottom: 600, left: 680 },
+            margin: style.layout === 'sidebar-left'
+              ? { top: 0, right: 0, bottom: 0, left: 0 }
+              : { top: 480, right: 560, bottom: 480, left: 560 },
           },
         },
-        children,
+        children: docChildren,
       },
     ],
   });
