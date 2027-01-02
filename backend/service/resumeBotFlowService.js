@@ -167,10 +167,9 @@ const generateAndSendResumeDocx = async ({
     caption: `📝 Your editable Word (.docx) resume is ready! You can open and edit it in Microsoft Word or Google Docs.`,
     buttons: [
       [
-        { text: '✅ Generate PDF Now', callbackData: 'resume:confirm_generate' },
         { text: '🔄 Try Another Template', callbackData: 'resume:templates' },
+        { text: '✏️ Edit Info', callbackData: 'resume:edit_more' },
       ],
-      [{ text: '✏️ Edit Info', callbackData: 'resume:edit_more' }],
     ],
   });
   return true;
