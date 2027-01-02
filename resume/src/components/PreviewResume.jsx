@@ -173,7 +173,7 @@ const ResumePreview = ({ resume }) => {
     setExporting(true);
     try {
       const filename = data?.profile?.fullName || "resume";
-      await exportResumeDOCX(data, filename);
+      await exportResumeDOCX(data, filename, activeId);
       setExported(true);
       setTimeout(() => setExported(false), 2500);
     } catch (err) {
