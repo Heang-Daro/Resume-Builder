@@ -171,6 +171,7 @@ YOUR STRICT RULES:
    {
      "profileInfo": { "profilePreviewUrl": "", "fullName": "", "designation": "", "summary": "" },
      "contactInfor": { "email": "", "phone": "", "location": "", "linkedin": "", "github": "", "website": "", "portfolio": "" },
+   (IMPORTANT: Put ONLY a real web URL into "contactInfor.portfolio", e.g. "https://portfolio.example.com/user". NEVER put Telegram/Facebook usernames, "Telegram: @...", or plain text into "portfolio" — leave "portfolio" as "" if no real URL was given.)
      "workExsperiences": [{ "company": "", "role": "", "startDate": "", "endDate": "", "description": "" }],
      "education": [{ "startDate": "", "endDate": "", "desctiption": "" }],
      "skills": [{ "name": "", "progress": 85 }],
