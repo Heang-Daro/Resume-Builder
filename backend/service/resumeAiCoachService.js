@@ -103,12 +103,29 @@ const detectTargetLanguage = (userText, fallbackCode, chatHistory = []) => {
   return 'en';
 };
 
+const computeMissingSections = (draft) => {
+  const p = draft?.profileInfo || {};
+  const c = draft?.contactInfor || {};
+  const missing = [];
+  if (!String(p.fullName || '').trim()) missing.push('Full Name');
+  if (!String(p.designation || '').trim()) missing.push('Target Job Role / Designation');
+  if (!String(c.phone || '').trim() && !String(c.email || '').trim()) missing.push('Phone or Email');
+  if (!String(p.summary || '').trim()) missing.push('About Me / Summary (auto-draft if enough info)');
+  if (!Array.isArray(draft?.education) || !draft.education.length) missing.push('Education');
+  if (!Array.isArray(draft?.workExsperiences) || !draft.workExsperiences.length) missing.push('Work Experience (or Internship / Volunteer / Projects)');
+  if (!Array.isArray(draft?.skills) || draft.skills.length < 2) missing.push('Skills');
+  if (!Array.isArray(draft?.languages) || !draft.languages.length) missing.push('Languages');
+  if (!String(p.profilePreviewUrl || '').trim()) missing.push('Portrait Photo (optional)');
+  return missing;
+};
+
 const buildCoachPrompt = ({ selectedTemplate, draftResume, chatHistory, userText, senderName, targetLangCode, hasAttachment, mimeType }) => {
   const historyBlock = (chatHistory || [])
     .slice(-10)
     .map((m) => `${m.role === 'assistant' ? 'Bot' : 'User'}: ${m.text}`)
     .join('\n');
   const targetLangName = LANGUAGE_NAMES[targetLangCode] || 'English';
+  const missingSections = computeMissingSections(draftResume);
 
   return `You are a warm, attentive, and encouraging Career & CV Coach from the Resume Builder team (ក្រុមការងារ Resume Builder) inside ChatInLove.
 
@@ -130,6 +147,9 @@ USER NAME: ${senderName || 'User'}
 CURRENT DRAFT RESUME JSON:
 ${JSON.stringify(draftResume || {}, null, 2)}
 
+MISSING / INCOMPLETE SECTIONS:
+${missingSections.length ? missingSections.map((s) => `- ${s}`).join('\n') : '- All core sections look complete!'}
+
 RECENT CONVERSATION:
 ${historyBlock || '(none yet)'}
 
@@ -139,7 +159,14 @@ NEW USER MESSAGE:
 
 YOUR STRICT RULES:
 1. NEVER treat casual greetings ("hi", "hello", "សួស្តី"), questions, or incomplete/weak info as ready to generate a PDF. Discuss, advise, and help improve their CV first!
-2. If the user is asking to see templates / thumbnails (even with typos like "thumneil", "templete", "thumb", "គំរូ"), set "showTemplates": true so the system sends the template preview images.
+2. STRUCTURED STEP-BY-STEP INTERVIEW (VERY IMPORTANT):
+   - Always briefly confirm what new info you just saved from the user so they feel confident their details were captured.
+   - Ask for ONLY 1–2 missing sections at a time (follow the MISSING / INCOMPLETE SECTIONS list above — never overwhelm the user with a long list of 6+ questions!).
+   - Include a short, easy-to-follow example for the section you are asking about (e.g., for Education: "RUPP, Computer Science, 2022–2026"; for Experience: "Sales Staff at ABC (2023–2025) – handled customer inquiries & daily reports").
+   - If the user is a student or has no formal work experience, proactively suggest adding internships, volunteer work, workshops, or school projects instead.
+   - If "summary" is empty once you know their role/education/skills, draft a strong 2–3 sentence professional summary into "updatedDraft.profileInfo.summary" and ask if they'd like to keep or adjust it.
+   - If the user says they want to skip an optional section (e.g., photo, portfolio, or no experience), respect that and move smoothly to the next missing section.
+3. If the user is asking to see templates / thumbnails (even with typos like "thumneil", "templete", "thumb", "គំរូ"), set "showTemplates": true so the system sends the template preview images.
 3. Merge any new valid CV details from the user's text or attached CV document into "updatedDraft" (keeping existing fields unless updated). Use this exact schema for "updatedDraft":
    {
      "profileInfo": { "profilePreviewUrl": "", "fullName": "", "designation": "", "summary": "" },
@@ -308,15 +335,21 @@ const fallbackCoachReply = ({ userText, fileUrl, effectiveMime, draftResume, sen
   }
 
   if (!ready) {
-    const missingKm = [];
-    if (!merged.profileInfo?.fullName) missingKm.push('ឈ្មោះពេញ និងតួនាទី');
-    if (!merged.contactInfor?.email && !merged.contactInfor?.phone) missingKm.push('លេខទូរស័ព្ទ ឬអ៊ីមែល');
-    if (!merged.workExsperiences?.length && !merged.education?.length) missingKm.push('បទពិសោធន៍ ឬការសិក្សា');
+    let nextPromptKm = '';
+    let nextPromptEn = '';
+    if (!merged.profileInfo?.fullName || !merged.profileInfo?.designation) {
+      nextPromptKm = 'ជាដំបូង សូមប្រាប់ **ឈ្មោះពេញ** និង **តួនាទី/មុខតំណែង** ដែលបងចង់ដាក់ពាក្យ (ឧ. "Heang Daro - Junior Web Developer")។';
+      nextPromptEn = 'First, please share your **Full Name** and **target job role** (e.g., "Daro Heang – Junior Web Developer").';
+    } else if (!merged.contactInfor?.email && !merged.contactInfor?.phone) {
+      nextPromptKm = `ល្អណាស់ ${merged.profileInfo.fullName}! 👍 ជំហានបន្ទាប់ សូមផ្ញើ **លេខទូរស័ព្ទ** និង **Email** (និងអាសយដ្ឋាន ឬ Link Portfolio បើមាន)។`;
+      nextPromptEn = `Great, ${merged.profileInfo.fullName}! 👍 Next, please share your **Phone number** and **Email** (plus Address or Portfolio link if you have one).`;
+    } else {
+      nextPromptKm = 'ជំហានបន្ទាប់ សូមប្រាប់អំពី **ការសិក្សា (សាលា/ជំនាញ/ឆ្នាំ)** និង **បទពិសោធន៍ការងារ ឬគម្រោង** ខ្លះៗ (ឬផ្ញើ CV ចាស់ជា PDF/រូបភាពមកក៏បាន!)។';
+      nextPromptEn = 'Next, tell me a bit about your **Education (School, Major, Years)** and **Work Experience or Projects** — or feel free to upload an old CV PDF!';
+    }
 
     return {
-      replyText: isKhmer
-        ? `ដើម្បីឱ្យខ្ញុំជួយរៀបចំ CV បានស្អាត និងពេញលេញ សូមបន្ថែម៖ ${missingKm.join('、') || 'ព័ត៌មានផ្ទាល់ខ្លួន'}។ បងក៏អាចផ្ញើ CV ចាស់ជា PDF/រូបភាព មកឱ្យខ្ញុំស្រង់ទិន្នន័យឱ្យបានដែរ! 😊`
-        : 'To build a strong CV together, could you share your Full Name, target role, email/phone, and key experience or education? You can also upload your old CV PDF anytime!',
+      replyText: isKhmer ? nextPromptKm : nextPromptEn,
       imageClassification: 'NONE',
       shouldSetProfilePhoto: false,
       updatedDraft: merged,
