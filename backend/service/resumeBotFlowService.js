@@ -334,6 +334,7 @@ export const executeInteractiveResumeFlow = async ({
         $set: {
           senderId,
           selectedTemplateId: tpl.id,
+          templateSelected: true,
           step: 'CHATTING',
           updatedAt: new Date(),
         },
@@ -364,6 +365,30 @@ export const executeInteractiveResumeFlow = async ({
     return;
   }
 
+  // Helper to prompt user to pick a template before spending a generation
+  const promptTemplateSelectionFirst = async () => {
+    await sendBotMessage({
+      chatId,
+      text: isLikelyKhmer(text)
+        ? '🎨 មុននឹងបង្កើតឯកសារ CV សូមជ្រើសរើស **Template** ដែលអ្នកពេញចិត្តខាងក្រោមជាមុនសិន (ដើម្បីកុំឱ្យខាតចំនួនបង្កើតលើ Template ដែលមិនត្រូវចិត្ត)៖'
+        : '🎨 Before we generate your CV, please pick a **Template** below first so you don’t waste a generation on a layout you don’t love:',
+      buttons: [[{ text: '⭐ Browse Premium Templates', callbackData: 'resume:premium' }]],
+    });
+    const freeTemplates = getTemplatesByTier('FREE');
+    for (const freeTpl of freeTemplates) {
+      const thumbPng = getTemplateThumbnailBuffer(freeTpl);
+      await sendBotMedia({
+        chatId,
+        buffer: thumbPng,
+        fileName: `${freeTpl.id}-preview.png`,
+        mimeType: 'image/png',
+        messageType: 'IMAGE',
+        caption: `📄 ${freeTpl.name} (FREE)\n${freeTpl.description}`,
+        buttons: [[{ text: `✅ Use ${freeTpl.name}`, callbackData: `tpl:${freeTpl.id}` }]],
+      });
+    }
+  };
+
   // 4. Explicit Confirm Generate Button (`resume:confirm_generate`)
   if (lowerCallback === 'resume:confirm_generate') {
     const session = await BotSession.findOne({ chatId }).lean();
@@ -373,6 +398,10 @@ export const executeInteractiveResumeFlow = async ({
         chatId,
         text: 'Your CV is still missing some essential info (Full Name, Email/Phone, and Experience/Education/Skills). Tell me a bit more first!',
       });
+      return;
+    }
+    if (!session?.templateSelected) {
+      await promptTemplateSelectionFirst();
       return;
     }
     await generateAndSendResumePdf({
@@ -400,6 +429,10 @@ export const executeInteractiveResumeFlow = async ({
         chatId,
         text: 'Your CV is still missing some essential info (Full Name, Email/Phone, and Experience/Education/Skills). Tell me a bit more first!',
       });
+      return;
+    }
+    if (!session?.templateSelected) {
+      await promptTemplateSelectionFirst();
       return;
     }
     await generateAndSendResumeDocx({
@@ -496,6 +529,30 @@ export const executeInteractiveResumeFlow = async ({
       { upsert: true },
     );
 
+    if ((ai.userRequestedDocx || ai.userConfirmedGenerate) && ai.readyToGenerate && !session?.templateSelected) {
+      await sendBotMessage({
+        chatId,
+        text: isLikelyKhmer(replyText || text)
+          ? '🎨 ព័ត៌មាន CV របស់អ្នករួចរាល់ហើយ! មុននឹងបង្កើតឯកសារ សូមជ្រើសរើស **Template** ដែលអ្នកពេញចិត្តខាងក្រោមជាមុនសិន៖'
+          : '🎨 Your CV details are ready! Please pick a **Template** below first before generating your file:',
+        buttons: [[{ text: '⭐ Browse Premium Templates', callbackData: 'resume:premium' }]],
+      });
+      const freeTemplates = getTemplatesByTier('FREE');
+      for (const freeTpl of freeTemplates) {
+        const thumbPng = getTemplateThumbnailBuffer(freeTpl);
+        await sendBotMedia({
+          chatId,
+          buffer: thumbPng,
+          fileName: `${freeTpl.id}-preview.png`,
+          mimeType: 'image/png',
+          messageType: 'IMAGE',
+          caption: `📄 ${freeTpl.name} (FREE)\n${freeTpl.description}`,
+          buttons: [[{ text: `✅ Use ${freeTpl.name}`, callbackData: `tpl:${freeTpl.id}` }]],
+        });
+      }
+      return;
+    }
+
     if (ai.userRequestedDocx && ai.readyToGenerate) {
       await generateAndSendResumeDocx({
         chatId,
@@ -550,13 +607,15 @@ export const executeInteractiveResumeFlow = async ({
     }
 
     const buttons = ai.readyToGenerate
-      ? [
-          [
-            { text: '✅ Generate PDF Now', callbackData: 'resume:confirm_generate' },
-            { text: '📝 Export Word (.docx)', callbackData: 'resume:export_docx' },
-          ],
-          [{ text: '🎨 Change Template', callbackData: 'resume:templates' }],
-        ]
+      ? session?.templateSelected
+        ? [
+            [
+              { text: '✅ Generate PDF Now', callbackData: 'resume:confirm_generate' },
+              { text: '📝 Export Word (.docx)', callbackData: 'resume:export_docx' },
+            ],
+            [{ text: '🎨 Change Template', callbackData: 'resume:templates' }],
+          ]
+        : [[{ text: '🎨 Choose Template First', callbackData: 'resume:templates' }]]
       : undefined;
 
     await sendBotMessage({

@@ -30,6 +30,10 @@ const botSessionSchema = new mongoose.Schema(
       trim: true,
       maxlength: 64,
     },
+    templateSelected: {
+      type: Boolean,
+      default: false,
+    },
     step: {
       type: String,
       enum: ['IDLE', 'AWAITING_TEMPLATE', 'AWAITING_INFO', 'CHATTING'],
